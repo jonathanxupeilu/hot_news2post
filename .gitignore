@@ -17,6 +17,9 @@ __pycache__/
 # 运行产物（真实工作流输出、草稿、事件日志，含业务数据）
 data/
 
+# 评测候选（从真实 run 抽取，待人工确认后才入 golden.jsonl）
+evals/candidates/
+
 # 编辑器 / 系统文件
 .DS_Store
 Thumbs.db
