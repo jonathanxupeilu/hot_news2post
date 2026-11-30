@@ -44,6 +44,32 @@ _DRAFT_SECTION_RE = re.compile(r"^#{1,6}\s*.*文案初稿", re.MULTILINE)
 # 英文 Title 也纳入（X 平台输出「#### Title (X-style...)」）
 _TITLE_LINE_RE = re.compile(r"^#{0,6}\s*\*{0,2}[\u4e00-\u9fa5A-Za-z]{0,4}(?:主)?(?:标题|title(?![A-Za-z]))", re.I)
 _BACKTICK_RE = re.compile(r"`([^`]{6,120})`")
+# 结构说明型标题的元词。中文元词只在**短行**或**冒号前缀**命中时才判定为结构说明：
+# 真实踩坑——「# 800-1200万…投资：板块核心逻辑」整行含「核心逻辑」，一刀切会把它当结构说明，
+# 导致微博标题被冒号截成「板块核心逻辑」、小红书标题被跳过。英文元词保持命中即判定（原行为）。
+_STRUCT_META_CN = ("长文", "文案", "适配", "改写", "版本", "标题", "结构", "说明", "提示词",
+                   "图文", "竖版", "全文", "热点引入", "核心逻辑", "观点总结", "正文", "结语",
+                   "开头", "结尾", "正文结构")
+_STRUCT_META_EN = ("titles", "article", "introduction", "logic", "takeaway", "chain",
+                   "parallel", "evidence", "prompt")
+_STRUCT_META_MAX_LEN = 20
+_STRUCT_PREFIX_MAX_LEN = 12
+
+
+def _is_struct_title(text: str) -> bool:
+    """判断 markdown 标题行是「结构说明」还是真正的文章标题。"""
+    if re.match(r"^[一二三四五六七八九十]+[、.．]", text):
+        return True
+    low = text.lower()
+    if any(meta in low for meta in _STRUCT_META_EN):
+        return True
+    # 「微信公众号长文：真标题」——冒号前是短结构说明
+    m = re.match(r"^(.{1,%d})[：:]\s*\S" % _STRUCT_PREFIX_MAX_LEN, text)
+    if m and any(meta in m.group(1) for meta in _STRUCT_META_CN):
+        return True
+    if len(text) > _STRUCT_META_MAX_LEN:
+        return False
+    return any(meta in text for meta in _STRUCT_META_CN)
 
 
 def parse_output(raw: str) -> dict:
@@ -306,18 +332,16 @@ def _title_of(s: str, index: int) -> str:
     # 回退 2：markdown 标题行（跳过 --- 分隔符和「结构说明型」标题）
     # 元素开头常是「### 微信公众号长文」「### 一、改写后文案」这类结构说明，
     # 真正标题在其后一行（如「# 中俄美确立伙伴关系…」），需跳过说明继续找。
-    _STRUCT_META = ("长文", "文案", "适配", "改写", "版本", "标题", "titles", "article",
-                    "结构", "说明", "提示词", "prompt", "图文", "竖版", "全文",
-                    "introduction", "logic", "takeaway", "chain", "parallel", "evidence",
-                    "热点引入", "核心逻辑", "观点总结", "正文", "结语", "开头", "结尾", "正文结构")
     first_struct = None  # 兜底用：第一个被跳过的结构说明标题
     for idx2, line in enumerate(lines[:30]):
         i = idx2  # 修正：本循环的索引，避免复用主循环遗留的 i
         t = line.strip()
         if t in ("---", "***", "___") or not t:
             continue
-        # 话题标签行不作 markdown 标题（BC-004：文末「#标签1 #标签2」曾被误取为标题）
-        if t.startswith("#") and (re.match(r"^#\S+\s+#", t) or re.match(r"^#[^#]+#$", t)):
+        # 话题标签行不作 markdown 标题（BC-004：文末「#标签1 #标签2」曾被误取为标题）；
+        # 但「# 标题文字#」（# 后有空格）是 markdown 标题贴了话题尾巴，不能当标签行跳过
+        if t.startswith("#") and not re.match(r"^#{1,6}\s", t) and \
+                (re.match(r"^#\S+\s+#", t) or re.match(r"^#[^#]+#$", t)):
             continue
         m = re.match(r"^#{1,6}\s*(.+)$", t)
         if m:
@@ -326,12 +350,11 @@ def _title_of(s: str, index: int) -> str:
             if bm:
                 return bm.group(1).strip()
             c = re.sub(r"[（(][^）)]*[）)]", "", c).strip().strip("*` ")
+            c = c.rstrip("# ")  # 微博标题常被贴上话题标签尾巴（「…核心避坑#」）
             if not c or len(c) <= 3:
                 continue
-            # 结构说明型标题：纯序号开头，或含元词（长文/文案/Titles/Introduction…）
-            is_struct = bool(re.match(r"^[一二三四五六七八九十]+[、.．]", c)) or \
-                any(meta in c.lower() for meta in _STRUCT_META)
-            if is_struct:
+            # 结构说明型标题：纯序号开头，或短行含元词（长文/文案/Titles/Introduction…）
+            if _is_struct_title(c):
                 if first_struct is None:
                     first_struct = c
                 # 结构说明行带「：」后缀时，冒号后即真标题（如「### 微信公众号长文：XXX」）
@@ -353,8 +376,7 @@ def _title_of(s: str, index: int) -> str:
                     mh = re.match(r"^#{1,6}\s*(.+)$", n)
                     if mh:
                         hc = re.sub(r"[（(][^）)]*[）)]", "", mh.group(1)).strip().strip("*` ")
-                        if hc and len(hc) > 3 and not any(meta in hc.lower() for meta in _STRUCT_META) \
-                                and not re.match(r"^[一二三四五六七八九十]+[、.．]", hc):
+                        if hc and len(hc) > 3 and not _is_struct_title(hc):
                             return hc[:90]
                         continue
                     if re.match(r"^[【\[]\s*(?:标题|title)", n, re.I):
@@ -404,7 +426,7 @@ def _title_of(s: str, index: int) -> str:
     for line in lines:
         t = line.strip().lstrip("#").strip()
         if t and t not in ("---", "***", "___") and not t.startswith("#"):
-            return t.strip("*` ")[:90]
+            return t.strip("*` ").rstrip("# ")[:90]
     return f"话题{index}"
 
 

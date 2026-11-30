@@ -96,6 +96,7 @@ POST /api/runs
 
 - **协议（当前主路径）：工作流返回「按平台分组的对象」**——`{"X_output":[...], "gzh_output":[...], "lkdn_output":[...], "wb_output":[...], "xhs_output":[...]}`，每个数组是某平台风格适配的一篇或多篇初稿（整段 markdown 字符串）。这是口径，不要改回单篇对象。平台 key → 显示名见 `PLATFORM_NAMES`，未知 `*_output` key 也照常解析。**平台数量不固定**：随 workflow 每次选题/拒答可少（2026-11-24 实测只返回 `gzh/wb/xhs` 三个平台），parser 按实际出现的 key 解析，不假设五个都在。
 - **组织维度：平台为主**（2026-11-18 确认）。前端按平台 Tab 分类展示，不做跨平台话题对齐——各平台标题高度异质（X 英文反引号 / 公众号《》/ 微博话题标签 / 小红书 emoji），对齐不可靠。每篇用自己的标题，优先级：标题推荐段《》→「标题/主标题：」/【标题】标注 → 同行《》/反引号 → 正文标题行（跳 `---` 与结构说明型标题）→ 英文「**风格**: *标题*」→ 全文《》→ 无标题回退「话题N」。`---` 开头、`【标题】`、`Adapted … Titles` 复合元素是 2026-11-19 二次优化后的真实形态，Golden 已覆盖。
+- **结构说明行判定 `_is_struct_title`**（2026-11-30 修）：中文元词（长文/文案/核心逻辑/正文…）只在**短行 ≤20 字**或**冒号前缀 ≤12 字**命中时才算结构说明；长行含元词是正常标题（真实踩坑：「# 800-1200万…投资：板块核心逻辑」曾被判结构说明，微博标题被冒号截成「板块核心逻辑」、小红书标题被整行跳过取到正文首条）。英文元词保持命中即判定。**话题标签行判定**同理要排除 `#{1,6}\s` 开头：「# 标题文字#」（# 后有空格）是 markdown 标题贴了话题尾巴，不能当 `#话题#` 跳过。两种形态已有 Golden `title_meta_word_in_real_title` 覆盖。
 - **文生图提示词元素保留**（2026-11-19 口径）：workflow 在 `xhs_output` 等平台额外产出「文生图提示词」元素，非拒答，**照常入库、前端一起显示**（用户后续流程再加工），不过滤。
 - **存储/API**：store 按全局 idx 落盘，meta 存 `platforms` 清单 + 每篇 platform 字段；API `/articles` 返回 `{platforms, articles}`，旧 run 自动从 articles 推导平台清单。
 - **拒答过滤**：命中「无法为你创作/请你（您）提供具体财经热点/为你改写出贴合平台传播特性/不符合财经…」且无《标题》的元素**过滤不入库**，按平台与总计记入 skipped。2026-11-24 新 workflow 的微博拒答是索要「初稿或需要处理的内容」再改写，marker 用「提供具体的财经热点」「为你改写」覆盖敬语变体。
@@ -108,7 +109,7 @@ POST /api/runs
 
 ### 5.1 评测 `evals/`（解析层唯一真源）
 
-- `evals/golden.jsonl` 是 Golden **唯一真源**（44 例，含 source_run/form/note/expect）；`tests/test_parser.py` 只做 `pytest.mark.parametrize` 参数化加载 + 调 `evals.evaluate.check_case`，**不内联任何 Golden 数据或断言**。改 Golden 一律改 jsonl。
+- `evals/golden.jsonl` 是 Golden **唯一真源**（45 例，含 source_run/form/note/expect）；`tests/test_parser.py` 只做 `pytest.mark.parametrize` 参数化加载 + 调 `evals.evaluate.check_case`，**不内联任何 Golden 数据或断言**。改 Golden 一律改 jsonl。
 - 判定分四层：L0 契约健康（run 级，端点/事件/结构）/ L1 结构正确性 / L2 标题正确性（按平台与 form 分组）/ L3 规范化。L0+L1 是硬门禁，L2/L3 是软指标（WARN 非 FAIL）。口径见 `evals/README.md`。
 - `python evals/evaluate.py` 跑全量并写 `evals/reports/`；`python evals/extract.py <run_id>` 从真实 run 抽取候选到 `evals/candidates/`，**人工确认后才入 golden.jsonl**（防当次解析结果自我印证）。
 - `evals/` 不进 `deploy_pkg/`（部署无关）。
