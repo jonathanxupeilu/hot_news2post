@@ -20,14 +20,14 @@ def run_workflow_stream(token: str, workflow_id: str,
     {"type": "error", "message"}
     {"type": "other", "event", "content"}
     """
-    payload = {"workflow_id": workflow_id, "stream": True,
-               "parameters": parameters or {}}
+    payload = {"workflow_id": workflow_id, "parameters": parameters or {}}
     headers = {"Authorization": f"Bearer {token}",
                "Content-Type": "application/json"}
     timeout = httpx.Timeout(timeout_s, connect=10.0)
     try:
         with httpx.Client(timeout=timeout) as client:
-            with client.stream("POST", f"{API_BASE}/v1/workflow/run",
+            # 用流式端点：同步 /v1/workflow/run 在大输出量下会 504（网关 10 分钟硬限）
+            with client.stream("POST", f"{API_BASE}/v1/workflow/stream_run",
                                headers=headers, json=payload) as resp:
                 if resp.status_code != 200:
                     body = resp.read().decode("utf-8", "replace")
@@ -86,6 +86,8 @@ def _iter_sse_events(resp: httpx.Response) -> Iterator[dict]:
 
 def _make_event(event: str | None, data: str) -> dict:
     name = (event or "").strip()
+    if name.upper() == "PING":  # SSE 保活帧，不是业务消息
+        return {"type": "other", "event": name, "content": data}
     if name.lower() == "done":
         return {"type": "done", "output": _done_output(data)}
     if name.lower() in ("error", "fail"):
@@ -95,6 +97,12 @@ def _make_event(event: str | None, data: str) -> dict:
     except Exception:
         obj = None
     if isinstance(obj, dict):
+        # 新版流式工作流：真正输出在 node_type=End 的 Message.content 里，
+        # Done 事件只带 debug_url。把 End 消息直接转成 done，避免下游拿到 debug_url。
+        is_end = obj.get("node_type") == "End" or \
+            obj.get("node_is_finish") in (True, "true", "True", 1)
+        if is_end and isinstance(obj.get("content"), str) and obj["content"]:
+            return {"type": "done", "output": obj["content"]}
         return {"type": "message",
                 "content": obj.get("content", data),
                 "node_title": obj.get("node_title", ""),
@@ -119,7 +127,9 @@ def _done_output(data: str) -> str | None:
                 return v
             if isinstance(v, (list, dict)):
                 return json.dumps(v, ensure_ascii=False)
-        return json.dumps(obj, ensure_ascii=False)
+        # Done 事件通常只有 debug_url / execute_id，没有真正 output；
+        # 返回 None 让 main._execute 的 message fallback 取 End 节点的 content。
+        return None
     return json.dumps(obj, ensure_ascii=False)
 
 
