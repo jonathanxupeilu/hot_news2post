@@ -320,6 +320,7 @@ function renderParamsForm() {
       input.type = "text"; input.placeholder = f.placeholder || "";
     }
     input.className = "pf-input"; input.dataset.key = f.key;
+    if (f.required) input.required = true;
     item.appendChild(label); item.appendChild(input); box.appendChild(item);
   }
 }
