@@ -101,13 +101,14 @@ POST /api/runs
 - **拒答过滤**：命中「无法为你创作/请你（您）提供具体财经热点/为你改写出贴合平台传播特性/不符合财经…」且无《标题》的元素**过滤不入库**，按平台与总计记入 skipped。2026-11-24 新 workflow 的微博拒答是索要「初稿或需要处理的内容」再改写，marker 用「提供具体的财经热点」「为你改写」覆盖敬语变体。
 - 结构规范化（兜底）：`_normalize_structure` 仅在两个段标题都在、标题在前、中间有 `---` 时交换两段，统一为「初稿在前 → 标题在后」；写入 `meta.normalized`，`raw.txt` 不动。workflow 二次修复后实测已统一（`normalized=0`），兜底保留作安全网。根因在 Coze 侧，根治要在 workflow 固定输出模板。
 - 兼容旧形态：裸数组 / `{"output":[...]}` / `{"data":[...]}` 等旧单数组协议归入默认平台「初稿」；markdown 代码围栏、字符串/对象元素均兼容。
+- **平台值为 JSON 字符串的逐层解包**（`_coerce_platform_values` / `_unwrap_platform_value`，2026-11-30 买房工作流实测）：Coze「JSON 对象」输出会把每个平台字段序列化成字符串，实测三种形态必须都吃下——① `{"gzh_output": "[{\"content\": \"...\"}]"}`；② `{"xhs_output": "{\"xhs_output\": [...]}"}`（解一层后仍是**同名 key**）；③ `[{"wb_output": "<markdown>"}]`（元素 dict 的键是平台名）。解包优先级：同名 key → `content/output/data/articles/list` → 单键对象，最多 3 层，遇正常 markdown 即停。漏掉任一层会把整段 JSON 当正文，标题回退成「话题N」。畸形包裹 `[{"<未转义 markdown>"}]`（json 解析失败）单独剥壳并还原字面 `\n`。三种形态均有真实 Golden 覆盖。
 - **平台值为 JSON 字符串（2026-11-30 买房 workflow 实测）**：Coze「JSON 对象」输出会把每个平台字段序列化成字符串，如 `{"gzh_output":"[{\"content\":\"...\"}]","wb_output":"{\"content\":[...]}","xhs_output":"[\"...\"]"}`。`_coerce_platform_values` 解二层 JSON → 取 `content`/`output`/`data` → 元素 `{"content": str}` 取正文 → 统一成数组再交 `_parse_multi`。原生数组零影响。Golden 覆盖 `housing_real_json_string_values`。
 - 解析失败不丢内容：`ok=False`，原文仍写入 `raw.txt`，meta 标记 `parse_error`。新增解析规则时必须在 **`evals/golden.jsonl`** 补 Golden 样例（用 Coze 真实输出形态），`tests/test_parser.py` 已参数化加载它，**不要再往测试文件内联断言**。判定标准与回流流程见 `evals/README.md`。
 - **超时**：新 workflow 输出量约为旧版 5 倍，`coze_client.py` 默认 `timeout_s=1800`；2026-11-24 起走流式端点 `/v1/workflow/stream_run`（见第 4 节）。
 
 ### 5.1 评测 `evals/`（解析层唯一真源）
 
-- `evals/golden.jsonl` 是 Golden **唯一真源**（41 例，含 source_run/form/note/expect）；`tests/test_parser.py` 只做 `pytest.mark.parametrize` 参数化加载 + 调 `evals.evaluate.check_case`，**不内联任何 Golden 数据或断言**。改 Golden 一律改 jsonl。
+- `evals/golden.jsonl` 是 Golden **唯一真源**（44 例，含 source_run/form/note/expect）；`tests/test_parser.py` 只做 `pytest.mark.parametrize` 参数化加载 + 调 `evals.evaluate.check_case`，**不内联任何 Golden 数据或断言**。改 Golden 一律改 jsonl。
 - 判定分四层：L0 契约健康（run 级，端点/事件/结构）/ L1 结构正确性 / L2 标题正确性（按平台与 form 分组）/ L3 规范化。L0+L1 是硬门禁，L2/L3 是软指标（WARN 非 FAIL）。口径见 `evals/README.md`。
 - `python evals/evaluate.py` 跑全量并写 `evals/reports/`；`python evals/extract.py <run_id>` 从真实 run 抽取候选到 `evals/candidates/`，**人工确认后才入 golden.jsonl**（防当次解析结果自我印证）。
 - `evals/` 不进 `deploy_pkg/`（部署无关）。

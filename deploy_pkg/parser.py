@@ -80,10 +80,10 @@ def _empty(raw, error):
 def _coerce_platform_values(data: dict) -> dict:
     """兼容 Coze「JSON 对象」输出把每个平台字段序列化成字符串的情况。
 
-    真实形态（2026-11-30 买房工作流）：
-      {"gzh_output": "[{\"content\": \"...\"}]",
-       "wb_output":  "{\"content\": [\"...\", \"...\"]}",
-       "xhs_output": "[\"...\"]"}
+    实测出现过三种形态（2026-11-30 买房工作流）：
+      1) {"gzh_output": "[{\"content\": \"...\"}]"}
+      2) {"wb_output":  "{\"content\": [\"...\", \"...\"]}"}
+      3) {"xhs_output": "{\"xhs_output\": [\"...\"]}"}   ← 解包一层后仍是同名 key
     统一解成数组，再交给现有 _parse_multi。原生数组原样返回，零影响。
     """
     out = {}
@@ -91,23 +91,74 @@ def _coerce_platform_values(data: dict) -> dict:
         if not isinstance(value, str):
             out[key] = value
             continue
-        s = value.strip()
-        try:
-            inner = json.loads(s)
-        except json.JSONDecodeError:
-            inner = s
-        if isinstance(inner, dict):
-            for k in ("content", "output", "data", "articles", "list"):
-                if isinstance(inner.get(k), (list, str)):
-                    inner = inner[k]
-                    break
+        inner = _unwrap_platform_value(value.strip(), key)
         if isinstance(inner, list):
-            # 元素形如 {"content": "markdown 正文"} 时取 content，让标题从正文提取
-            inner = [item["content"] if isinstance(item, dict) and
-                     isinstance(item.get("content"), str) else item
-                     for item in inner]
-        out[key] = inner if isinstance(inner, list) else [inner]
+            # 元素形如 {"content": "..."} / {"wb_output": "..."} 时取正文，让标题从正文提取
+            flat = []
+            for item in inner:
+                got = _item_content(item, key)
+                flat.extend(got if isinstance(got, list) else [got])
+            inner = flat
+        out[key] = inner if isinstance(inner, list) else [_item_content(inner, key)]
     return out
+
+
+def _item_content(item, key: str = ""):
+    """数组元素被包成对象时取出正文；命中列表则原样返回（由调用方摊平）。"""
+    if not isinstance(item, dict):
+        return item
+    for k in (key, "content", "output", "data", "text", "articles"):
+        v = item.get(k) if k else None
+        if isinstance(v, str):
+            return v
+        if isinstance(v, list) and v and isinstance(v[0], str):
+            return v
+    if len(item) == 1:
+        only = next(iter(item.values()))
+        if isinstance(only, str):
+            return only
+    return item
+
+
+def _unwrap_platform_value(s: str, key: str):
+    """逐层剥掉 JSON 序列化包装，直到拿到 markdown 正文或其数组。
+
+    剥壳优先级：同名 key（模型常把整个对象再序列化进字段）→ 通用包装键
+    → 单键对象。最多 3 层，遇非 JSON 文本（正常 markdown）即停。
+    """
+    try:
+        inner = json.loads(s)
+    except json.JSONDecodeError:
+        # 模型偶发畸形包裹：[{"<整段 markdown>"}]（内部未按 JSON 转义），剥壳取正文
+        for open_, close in (('[{"', '"}]'), ('{"', '"}'), ('["', '"]')):
+            if s.startswith(open_) and s.endswith(close) and len(s) > len(open_) + len(close):
+                body = s[len(open_):-len(close)].strip()
+                if body:
+                    # 剥壳得到的仍是 JSON 字符串内容，转义符未解码，补一次换行还原
+                    return body.replace("\\n", "\n")
+        return s
+    for _ in range(3):
+        if isinstance(inner, dict):
+            nxt = None
+            for k in (key, "content", "output", "data", "articles", "list"):
+                if isinstance(inner.get(k), (list, str, dict)):
+                    nxt = inner[k]
+                    break
+            if nxt is None and len(inner) == 1:
+                only = next(iter(inner.values()))
+                if isinstance(only, (list, str, dict)):
+                    nxt = only
+            if nxt is None:
+                break
+            inner = nxt
+        elif isinstance(inner, str) and inner.lstrip()[:1] in ("{", "["):
+            try:
+                inner = json.loads(inner)
+            except json.JSONDecodeError:
+                break
+        else:
+            break
+    return inner
 
 
 def _parse_multi(data: dict, raw: str) -> dict:
