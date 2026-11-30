@@ -11,6 +11,8 @@ from pydantic import BaseModel
 
 from coze_client import CozeError, run_workflow_stream
 from parser import parse_output
+from scenarios import (DEFAULT_SCENARIO, get_scenario, public_scenarios,
+                       validate_params, wf_id_for)
 from store import RunStore
 
 load_dotenv()
@@ -26,6 +28,7 @@ _runs: dict[str, dict] = {}  # run_id -> {"events": [...], "status": str, "start
 
 
 class RunParams(BaseModel):
+    scenario: str = DEFAULT_SCENARIO
     parameters: dict = {}
 
 
@@ -40,18 +43,27 @@ def index():
 
 @app.get("/api/config")
 def config():
-    token = os.getenv("COZE_API_TOKEN", "").strip()
-    wf_id = os.getenv("COZE_WORKFLOW_ID", "").strip()
-    return {"configured": bool(token and "xxx" not in token and wf_id)}
+    scenarios = public_scenarios()
+    # configured 保留给旧前端：任一场景可用即为已就绪；新前端按场景读各自 configured
+    return {"configured": any(s["configured"] for s in scenarios),
+            "scenarios": scenarios}
 
 
 @app.post("/api/runs")
 def create_run(params: RunParams = RunParams()):
+    cfg = get_scenario(params.scenario)
+    if not cfg:
+        raise HTTPException(400, f"未知场景: {params.scenario}")
+    err = validate_params(params.scenario, params.parameters)
+    if err:
+        raise HTTPException(400, err)
     token = os.getenv("COZE_API_TOKEN", "").strip()
-    wf_id = os.getenv("COZE_WORKFLOW_ID", "").strip()
+    wf_id = wf_id_for(params.scenario)
     if not token or "xxx" in token or not wf_id:
-        raise HTTPException(400, "请先在 .env 配置 COZE_API_TOKEN / COZE_WORKFLOW_ID（真实值）")
-    run_id = store.create_run()
+        raise HTTPException(
+            400,
+            f"场景「{cfg['name']}」未配置：请检查 COZE_API_TOKEN 与 {cfg['wf_id_env']}（真实值）")
+    run_id = store.create_run(params.scenario)
     with _lock:
         _runs[run_id] = {"events": [], "status": "running", "started": time.time()}
     store.set_status(run_id, "running")
@@ -73,8 +85,10 @@ def _execute(run_id: str, token: str, wf_id: str, parameters: dict) -> None:
             push(ev)
             if ev["type"] == "message":
                 messages.append(ev)
-            elif ev["type"] == "done":
-                final_raw = ev.get("output")
+            elif ev["type"] == "done" and ev.get("output"):
+                # 流式模式下 End 消息（含完整输出）与 Done 信号（仅 debug_url）
+                # 都会以 done 类型出现，只取非空 output，避免被 Done 信号覆盖。
+                final_raw = ev["output"]
             elif ev["type"] == "error":
                 raise CozeError(ev.get("message") or "工作流执行失败")
         if not final_raw and messages:

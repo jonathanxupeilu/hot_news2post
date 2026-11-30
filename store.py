@@ -59,7 +59,7 @@ class RunStore:
         return out
 
     # ---- runs ----
-    def create_run(self) -> str:
+    def create_run(self, scenario: str = "finance") -> str:
         run_id = time.strftime("%Y%m%d-%H%M%S")
         d = self.base / run_id
         n = 1
@@ -72,6 +72,7 @@ class RunStore:
         self._write_meta(run_id, {
             "run_id": run_id,
             "status": "created",
+            "scenario": scenario,
             "created_at": time.strftime("%Y-%m-%d %H:%M:%S"),
             "articles": [],
         })

@@ -64,7 +64,7 @@ def parse_output(raw: str) -> dict:
         return _empty(raw, f"期望平台对象或数组，得到 {type(data).__name__}")
     # 判定多平台协议：key 命中已知平台或以 _output 结尾
     if any(k in PLATFORM_NAMES or k.endswith("_output") for k in data):
-        return _parse_multi(data, raw)
+        return _parse_multi(_coerce_platform_values(data), raw)
     # 兼容旧协议：包装层里找数组
     for key in ("data", "output", "articles", "result", "list"):
         if isinstance(data.get(key), list):
@@ -75,6 +75,39 @@ def parse_output(raw: str) -> dict:
 def _empty(raw, error):
     return {"ok": False, "platforms": [], "articles": [], "raw": raw,
             "error": error, "skipped": 0, "normalized": 0}
+
+
+def _coerce_platform_values(data: dict) -> dict:
+    """兼容 Coze「JSON 对象」输出把每个平台字段序列化成字符串的情况。
+
+    真实形态（2026-11-30 买房工作流）：
+      {"gzh_output": "[{\"content\": \"...\"}]",
+       "wb_output":  "{\"content\": [\"...\", \"...\"]}",
+       "xhs_output": "[\"...\"]"}
+    统一解成数组，再交给现有 _parse_multi。原生数组原样返回，零影响。
+    """
+    out = {}
+    for key, value in data.items():
+        if not isinstance(value, str):
+            out[key] = value
+            continue
+        s = value.strip()
+        try:
+            inner = json.loads(s)
+        except json.JSONDecodeError:
+            inner = s
+        if isinstance(inner, dict):
+            for k in ("content", "output", "data", "articles", "list"):
+                if isinstance(inner.get(k), (list, str)):
+                    inner = inner[k]
+                    break
+        if isinstance(inner, list):
+            # 元素形如 {"content": "markdown 正文"} 时取 content，让标题从正文提取
+            inner = [item["content"] if isinstance(item, dict) and
+                     isinstance(item.get("content"), str) else item
+                     for item in inner]
+        out[key] = inner if isinstance(inner, list) else [inner]
+    return out
 
 
 def _parse_multi(data: dict, raw: str) -> dict:
