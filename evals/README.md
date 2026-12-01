@@ -101,6 +101,6 @@ python evals/judge.py --run-id 20261201-120200 --mock      # Mock 响应，验�
 python evals/judge.py --run-id 20261201-120200             # 真实 LLM（需 .env 配 JUDGE_*）
 ```
 
-配置见 `.env.example` 的 `JUDGE_API_KEY` / `JUDGE_BASE_URL` / `JUDGE_MODEL`（OpenAI 兼容接口，国内服务可直接填）。
+配置见 `.env.example` 的 `JUDGE_API_KEY` / `JUDGE_BASE_URL` / `JUDGE_MODEL`（OpenAI 兼容接口）。当前选定：**阿里云百炼 `qwen3.8-omni-flash`**，北京地域 `https://dashscope.aliyuncs.com/compatible-mode/v1`。Omni 系列会在请求体自动加 `modalities=["text"]` 与 `reasoning_effort="none"`（关思考、只要文本答案），且不硬塞 `response_format`，靠 prompt 与 JSON 解析兜底。
 
 判定口径：任一 `critical`（事实 1 分或地区错配）→ FAIL；均分 ≥20 且无维度 <3 → PASS；其余 WARN。总分一律重算，不信 LLM 算术；低分必须给原文证据。**LLM 结果是初筛，人工抽检校准后才作为趋势依据。**

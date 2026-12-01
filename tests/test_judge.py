@@ -69,6 +69,22 @@ def test_aggregate_verdicts(scores, critical, verdict):
     assert judge.aggregate(arts)["verdict"] == verdict
 
 
+def test_build_payload_for_qwen_omni():
+    cfg = {"model": "qwen3.8-omni-flash", "api_key": "x", "base_url": "x"}
+    p = judge.build_payload("prompt", cfg)
+    assert p["modalities"] == ["text"]
+    assert p["reasoning_effort"] == "none"
+    assert "response_format" not in p
+    assert p["temperature"] == 0
+
+
+def test_build_payload_for_plain_model():
+    cfg = {"model": "deepseek-chat", "api_key": "x", "base_url": "x"}
+    p = judge.build_payload("prompt", cfg)
+    assert p["response_format"] == {"type": "json_object"}
+    assert "modalities" not in p
+
+
 def test_extract_json_strips_fence():
     raw = '```json\n{"scores": {"fact": 4}}\n```'
     assert judge._extract_json(raw)["scores"]["fact"] == 4

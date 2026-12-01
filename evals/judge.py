@@ -111,18 +111,33 @@ def validate_scores(raw: dict) -> dict:
     }
 
 
+def build_payload(prompt: str, cfg: dict) -> dict:
+    """按模型族组装请求体。
+
+    Qwen-Omni 系列默认多模态且可能带思考输出，需要显式限定文本输出、关闭思考；
+    不要对未验证支持的模型硬塞 response_format，靠 prompt + _extract_json 兜底。
+    """
+    model = cfg["model"]
+    payload = {
+        "model": model,
+        "temperature": 0,
+        "messages": [{"role": "user", "content": prompt}],
+    }
+    if "omni" in model.lower():
+        payload["modalities"] = ["text"]
+        payload["reasoning_effort"] = "none"
+    else:
+        payload["response_format"] = {"type": "json_object"}
+    return payload
+
+
 def judge_one(article: dict, scenario: str, rubric: str, cfg: dict) -> dict:
     """真实调用：httpx 打 OpenAI 兼容 chat completions，失败重试一次。"""
     prompt = build_prompt(rubric, scenario, article)
     url = cfg["base_url"].rstrip("/") + "/chat/completions"
     headers = {"Authorization": f"Bearer {cfg['api_key']}",
                "Content-Type": "application/json"}
-    payload = {
-        "model": cfg["model"],
-        "temperature": 0,
-        "messages": [{"role": "user", "content": prompt}],
-        "response_format": {"type": "json_object"},
-    }
+    payload = build_payload(prompt, cfg)
     last = None
     for attempt in range(2):
         try:
@@ -130,7 +145,14 @@ def judge_one(article: dict, scenario: str, rubric: str, cfg: dict) -> dict:
                 resp = client.post(url, headers=headers, json=payload)
                 resp.raise_for_status()
                 data = resp.json()
-            content = data["choices"][0]["message"]["content"]
+            message = data["choices"][0]["message"]
+            content = message.get("content")
+            if isinstance(content, list):
+                content = "".join(
+                    c.get("text", "") for c in content
+                    if isinstance(c, dict) and c.get("type") == "text")
+            if not content:
+                raise ValueError("LLM 返回 content 为空（可能思考未产出答案）")
             return validate_scores(_extract_json(content))
         except Exception as e:  # noqa: BLE001 - 重试后原样抛出
             last = e
@@ -229,7 +251,8 @@ def main() -> None:
     scenario = (run["meta"].get("scenario") or "unknown")
     n = len(run["articles"])
     cfg = None if (args.mock or args.dry_run) else resolve_cfg()
-    judge_name = "mock" if args.mock else (cfg["model"] if cfg else "(未配置)")
+    env_model = os.getenv("JUDGE_MODEL", "").strip()
+    judge_name = "mock" if args.mock else (cfg["model"] if cfg else (env_model or "(未配置)"))
 
     print(f"run_id: {args.run_id} | 场景: {scenario} | 文章数: {n}")
     print(f"评审方: {judge_name} | 输出: {HUMAN_DIR / (args.run_id + '.json')}")
