@@ -87,3 +87,20 @@ python evals/extract.py 20261120-100546
 4. 跑 `pytest` 与 `python evals/evaluate.py`，确认新 Golden 全绿、报告与上次基线对比无回归。
 
 机器**不自动入 golden.jsonl**：当次解析结果不能直接当真值，否则契约漂移会被「自我印证」掩盖。
+
+## 人评轨道（LLM as a judge）
+
+机器判定只管「解析对不对」，内容质量「写得好不好」是另一条轨道，不进 pytest、不阻断提交。
+
+- `rubric.md`：5 维度 × 1–5 分锚点（事实准确 / 板块细节 / 平台适配 / 可读性 / 标题），含一票否决规则与输出 schema。人与 LLM 共用同一份。
+- `judge.py`：按 rubric 给一次 run 的每篇文章打分，输出 `human/<run_id>.json`（机器可读）与 `.md`（人读表格）。
+
+```bash
+python evals/judge.py --run-id 20261201-120200 --dry-run   # 只看影响范围，不调 API 不写文件
+python evals/judge.py --run-id 20261201-120200 --mock      # Mock 响应，验证流水线
+python evals/judge.py --run-id 20261201-120200             # 真实 LLM（需 .env 配 JUDGE_*）
+```
+
+配置见 `.env.example` 的 `JUDGE_API_KEY` / `JUDGE_BASE_URL` / `JUDGE_MODEL`（OpenAI 兼容接口，国内服务可直接填）。
+
+判定口径：任一 `critical`（事实 1 分或地区错配）→ FAIL；均分 ≥20 且无维度 <3 → PASS；其余 WARN。总分一律重算，不信 LLM 算术；低分必须给原文证据。**LLM 结果是初筛，人工抽检校准后才作为趋势依据。**
