@@ -1,0 +1,601 @@
+{
+  "generated_at": "2026-12-01T11:48:58",
+  "total": 46,
+  "passed": 46,
+  "layers": {
+    "L1": {
+      "total": 46,
+      "passed": 46,
+      "rate": 1.0
+    },
+    "L2": {
+      "total": 46,
+      "passed": 46,
+      "rate": 1.0
+    },
+    "L3": {
+      "total": 46,
+      "passed": 46,
+      "rate": 1.0
+    }
+  },
+  "by_form": {
+    "book_title_recommend": {
+      "total": 1,
+      "passed": 1,
+      "rate": 1.0
+    },
+    "empty": {
+      "total": 1,
+      "passed": 1,
+      "rate": 1.0
+    },
+    "h3_title": {
+      "total": 1,
+      "passed": 1,
+      "rate": 1.0
+    },
+    "housing_multi_platform": {
+      "total": 1,
+      "passed": 1,
+      "rate": 1.0
+    },
+    "invalid_json": {
+      "total": 1,
+      "passed": 1,
+      "rate": 1.0
+    },
+    "legacy_array_obj": {
+      "total": 1,
+      "passed": 1,
+      "rate": 1.0
+    },
+    "legacy_array_str": {
+      "total": 1,
+      "passed": 1,
+      "rate": 1.0
+    },
+    "markdown_fence": {
+      "total": 1,
+      "passed": 1,
+      "rate": 1.0
+    },
+    "multi_platform": {
+      "total": 4,
+      "passed": 4,
+      "rate": 1.0
+    },
+    "no_title": {
+      "total": 1,
+      "passed": 1,
+      "rate": 1.0
+    },
+    "platform_value_json_string": {
+      "total": 1,
+      "passed": 1,
+      "rate": 1.0
+    },
+    "platform_value_malformed_wrapper": {
+      "total": 1,
+      "passed": 1,
+      "rate": 1.0
+    },
+    "platform_value_nested_same_key": {
+      "total": 1,
+      "passed": 1,
+      "rate": 1.0
+    },
+    "platform_value_plain_markdown": {
+      "total": 1,
+      "passed": 1,
+      "rate": 1.0
+    },
+    "platform_value_wrapper_dict_platform_key": {
+      "total": 1,
+      "passed": 1,
+      "rate": 1.0
+    },
+    "prompt_element": {
+      "total": 1,
+      "passed": 1,
+      "rate": 1.0
+    },
+    "reference_in_draft": {
+      "total": 1,
+      "passed": 1,
+      "rate": 1.0
+    },
+    "rejection_all": {
+      "total": 1,
+      "passed": 1,
+      "rate": 1.0
+    },
+    "rejection_ask_draft": {
+      "total": 2,
+      "passed": 2,
+      "rate": 1.0
+    },
+    "rejection_mixed": {
+      "total": 2,
+      "passed": 2,
+      "rate": 1.0
+    },
+    "structure_normal": {
+      "total": 1,
+      "passed": 1,
+      "rate": 1.0
+    },
+    "structure_title_first": {
+      "total": 1,
+      "passed": 1,
+      "rate": 1.0
+    },
+    "title_after_separator": {
+      "total": 2,
+      "passed": 2,
+      "rate": 1.0
+    },
+    "title_bold_label": {
+      "total": 2,
+      "passed": 2,
+      "rate": 1.0
+    },
+    "title_booktitle_nextline": {
+      "total": 1,
+      "passed": 1,
+      "rate": 1.0
+    },
+    "title_booktitle_same_line": {
+      "total": 1,
+      "passed": 1,
+      "rate": 1.0
+    },
+    "title_bracket_label": {
+      "total": 1,
+      "passed": 1,
+      "rate": 1.0
+    },
+    "title_english_label": {
+      "total": 1,
+      "passed": 1,
+      "rate": 1.0
+    },
+    "title_hook_firstline": {
+      "total": 2,
+      "passed": 2,
+      "rate": 1.0
+    },
+    "title_long_line_with_meta_word": {
+      "total": 1,
+      "passed": 1,
+      "rate": 1.0
+    },
+    "title_recommended_style": {
+      "total": 1,
+      "passed": 1,
+      "rate": 1.0
+    },
+    "title_struct_colon": {
+      "total": 1,
+      "passed": 1,
+      "rate": 1.0
+    },
+    "title_style_colon": {
+      "total": 1,
+      "passed": 1,
+      "rate": 1.0
+    },
+    "title_wb_bracket": {
+      "total": 1,
+      "passed": 1,
+      "rate": 1.0
+    },
+    "title_wb_hashtag": {
+      "total": 2,
+      "passed": 2,
+      "rate": 1.0
+    },
+    "unknown_platform": {
+      "total": 1,
+      "passed": 1,
+      "rate": 1.0
+    },
+    "wrapped_data": {
+      "total": 1,
+      "passed": 1,
+      "rate": 1.0
+    }
+  },
+  "by_platform": {
+    "gzh_output": {
+      "total": 1,
+      "passed": 1,
+      "rate": 1.0
+    },
+    "legacy": {
+      "total": 14,
+      "passed": 14,
+      "rate": 1.0
+    },
+    "multi/legacy": {
+      "total": 30,
+      "passed": 30,
+      "rate": 1.0
+    },
+    "wb_output": {
+      "total": 1,
+      "passed": 1,
+      "rate": 1.0
+    }
+  },
+  "details": [
+    {
+      "id": "array_of_strings",
+      "form": "legacy_array_str",
+      "source_run": "legacy",
+      "platform": "legacy",
+      "pass": true,
+      "failures": []
+    },
+    {
+      "id": "array_of_objects",
+      "form": "legacy_array_obj",
+      "source_run": "legacy",
+      "platform": "legacy",
+      "pass": true,
+      "failures": []
+    },
+    {
+      "id": "wrapped_dict",
+      "form": "wrapped_data",
+      "source_run": "legacy",
+      "platform": "legacy",
+      "pass": true,
+      "failures": []
+    },
+    {
+      "id": "markdown_fence",
+      "form": "markdown_fence",
+      "source_run": "legacy",
+      "platform": "legacy",
+      "pass": true,
+      "failures": []
+    },
+    {
+      "id": "string_without_title",
+      "form": "no_title",
+      "source_run": "legacy",
+      "platform": "legacy",
+      "pass": true,
+      "failures": []
+    },
+    {
+      "id": "string_with_h3_title",
+      "form": "h3_title",
+      "source_run": "legacy",
+      "platform": "legacy",
+      "pass": true,
+      "failures": []
+    },
+    {
+      "id": "invalid_json_keeps_raw",
+      "form": "invalid_json",
+      "source_run": "legacy",
+      "platform": "legacy",
+      "pass": true,
+      "failures": []
+    },
+    {
+      "id": "empty_output",
+      "form": "empty",
+      "source_run": "legacy",
+      "platform": "legacy",
+      "pass": true,
+      "failures": []
+    },
+    {
+      "id": "book_title_from_recommend",
+      "form": "book_title_recommend",
+      "source_run": "2026-11-18",
+      "platform": "legacy",
+      "pass": true,
+      "failures": []
+    },
+    {
+      "id": "new_proto_filters_rejection",
+      "form": "rejection_mixed",
+      "source_run": "2026-11-18",
+      "platform": "legacy",
+      "pass": true,
+      "failures": []
+    },
+    {
+      "id": "new_proto_all_rejected",
+      "form": "rejection_all",
+      "source_run": "2026-11-18",
+      "platform": "legacy",
+      "pass": true,
+      "failures": []
+    },
+    {
+      "id": "structure_normalized_when_title_first",
+      "form": "structure_title_first",
+      "source_run": "2026-11-18",
+      "platform": "legacy",
+      "pass": true,
+      "failures": []
+    },
+    {
+      "id": "topic_skips_reference_booktitle",
+      "form": "reference_in_draft",
+      "source_run": "2026-11-18",
+      "platform": "legacy",
+      "pass": true,
+      "failures": []
+    },
+    {
+      "id": "structure_already_normal",
+      "form": "structure_normal",
+      "source_run": "2026-11-18",
+      "platform": "legacy",
+      "pass": true,
+      "failures": []
+    },
+    {
+      "id": "multi_platform_basic",
+      "form": "multi_platform",
+      "source_run": "2026-11-18",
+      "platform": "multi/legacy",
+      "pass": true,
+      "failures": []
+    },
+    {
+      "id": "multi_platform_counts_names",
+      "form": "multi_platform",
+      "source_run": "2026-11-18",
+      "platform": "multi/legacy",
+      "pass": true,
+      "failures": []
+    },
+    {
+      "id": "multi_platform_platform_field",
+      "form": "multi_platform",
+      "source_run": "2026-11-18",
+      "platform": "multi/legacy",
+      "pass": true,
+      "failures": []
+    },
+    {
+      "id": "multi_platform_topics",
+      "form": "multi_platform",
+      "source_run": "2026-11-18",
+      "platform": "multi/legacy",
+      "pass": true,
+      "failures": []
+    },
+    {
+      "id": "multi_platform_filters_rejection",
+      "form": "rejection_mixed",
+      "source_run": "2026-11-18",
+      "platform": "multi/legacy",
+      "pass": true,
+      "failures": []
+    },
+    {
+      "id": "multi_platform_unknown_key",
+      "form": "unknown_platform",
+      "source_run": "2026-11-18",
+      "platform": "multi/legacy",
+      "pass": true,
+      "failures": []
+    },
+    {
+      "id": "title_colon_in_parenthetical_note",
+      "form": "title_booktitle_nextline",
+      "source_run": "2026-11-19",
+      "platform": "multi/legacy",
+      "pass": true,
+      "failures": []
+    },
+    {
+      "id": "title_skips_descriptive_arrow",
+      "form": "title_bold_label",
+      "source_run": "2026-11-19",
+      "platform": "multi/legacy",
+      "pass": true,
+      "failures": []
+    },
+    {
+      "id": "title_bold_label_colon",
+      "form": "title_bold_label",
+      "source_run": "2026-11-19",
+      "platform": "multi/legacy",
+      "pass": true,
+      "failures": []
+    },
+    {
+      "id": "title_recommended_label_style",
+      "form": "title_recommended_style",
+      "source_run": "2026-11-19",
+      "platform": "multi/legacy",
+      "pass": true,
+      "failures": []
+    },
+    {
+      "id": "title_balanced_note_with_title_word",
+      "form": "title_booktitle_same_line",
+      "source_run": "2026-11-19",
+      "platform": "multi/legacy",
+      "pass": true,
+      "failures": []
+    },
+    {
+      "id": "no_title_marker_first_heading",
+      "form": "title_hook_firstline",
+      "source_run": "2026-11-19",
+      "platform": "multi/legacy",
+      "pass": true,
+      "failures": []
+    },
+    {
+      "id": "title_from_after_separator",
+      "form": "title_after_separator",
+      "source_run": "2026-11-19",
+      "platform": "multi/legacy",
+      "pass": true,
+      "failures": []
+    },
+    {
+      "id": "title_from_bracket_label",
+      "form": "title_bracket_label",
+      "source_run": "2026-11-19",
+      "platform": "multi/legacy",
+      "pass": true,
+      "failures": []
+    },
+    {
+      "id": "title_style_colon_pattern",
+      "form": "title_style_colon",
+      "source_run": "2026-11-19",
+      "platform": "multi/legacy",
+      "pass": true,
+      "failures": []
+    },
+    {
+      "id": "prompt_element_kept",
+      "form": "prompt_element",
+      "source_run": "2026-11-19",
+      "platform": "multi/legacy",
+      "pass": true,
+      "failures": []
+    },
+    {
+      "id": "xhs_title_from_opening_hook",
+      "form": "title_hook_firstline",
+      "source_run": "2026-11-19",
+      "platform": "multi/legacy",
+      "pass": true,
+      "failures": []
+    },
+    {
+      "id": "gzh_title_no_regression",
+      "form": "title_after_separator",
+      "source_run": "2026-11-19",
+      "platform": "multi/legacy",
+      "pass": true,
+      "failures": []
+    },
+    {
+      "id": "wb_title_single_hashtag",
+      "form": "title_wb_hashtag",
+      "source_run": "20261120-100546",
+      "platform": "multi/legacy",
+      "pass": true,
+      "failures": []
+    },
+    {
+      "id": "wb_title_skips_trailing_stack",
+      "form": "title_wb_bracket",
+      "source_run": "20261120-100546",
+      "platform": "multi/legacy",
+      "pass": true,
+      "failures": []
+    },
+    {
+      "id": "title_english_label_nextline",
+      "form": "title_english_label",
+      "source_run": "20261120-102813",
+      "platform": "multi/legacy",
+      "pass": true,
+      "failures": []
+    },
+    {
+      "id": "title_struct_note_colon_suffix",
+      "form": "title_struct_colon",
+      "source_run": "20261120-102813",
+      "platform": "multi/legacy",
+      "pass": true,
+      "failures": []
+    },
+    {
+      "id": "title_wb_hashtag_then_hook",
+      "form": "title_wb_hashtag",
+      "source_run": "20261120-102813",
+      "platform": "multi/legacy",
+      "pass": true,
+      "failures": []
+    },
+    {
+      "id": "rejection_ask_for_draft",
+      "form": "rejection_ask_draft",
+      "source_run": "2026-11-24-verify",
+      "platform": "wb_output",
+      "pass": true,
+      "failures": []
+    },
+    {
+      "id": "rejection_formal_you",
+      "form": "rejection_ask_draft",
+      "source_run": "2026-11-24-verify",
+      "platform": "gzh_output",
+      "pass": true,
+      "failures": []
+    },
+    {
+      "id": "housing_multi_platform_mock",
+      "form": "housing_multi_platform",
+      "source_run": "mock_housing",
+      "platform": "multi/legacy",
+      "pass": true,
+      "failures": []
+    },
+    {
+      "id": "housing_real_json_string_values",
+      "form": "platform_value_json_string",
+      "source_run": "20261130-112332",
+      "platform": "multi/legacy",
+      "pass": true,
+      "failures": []
+    },
+    {
+      "id": "housing_nested_same_key",
+      "form": "platform_value_nested_same_key",
+      "source_run": "20261130-113639",
+      "platform": "multi/legacy",
+      "pass": true,
+      "failures": []
+    },
+    {
+      "id": "housing_malformed_wrapper",
+      "form": "platform_value_malformed_wrapper",
+      "source_run": "20261130-112626",
+      "platform": "multi/legacy",
+      "pass": true,
+      "failures": []
+    },
+    {
+      "id": "housing_wrapper_dict_platform_key",
+      "form": "platform_value_wrapper_dict_platform_key",
+      "source_run": "20261130-113840",
+      "platform": "multi/legacy",
+      "pass": true,
+      "failures": []
+    },
+    {
+      "id": "title_meta_word_in_real_title",
+      "form": "title_long_line_with_meta_word",
+      "source_run": "20261130-114621",
+      "platform": "multi/legacy",
+      "pass": true,
+      "failures": []
+    },
+    {
+      "id": "housing_plain_markdown_str_titles_list",
+      "form": "platform_value_plain_markdown",
+      "source_run": "20261201-114604",
+      "platform": "multi/legacy",
+      "pass": true,
+      "failures": []
+    }
+  ]
+}
