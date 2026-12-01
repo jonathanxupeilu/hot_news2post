@@ -19,10 +19,14 @@ def test_load_rubric_has_five_dimensions():
     assert "PASS | WARN | FAIL" in text
 
 
-def test_build_prompt_contains_rubric_and_article():
-    prompt = judge.build_prompt("RUBRIC", "housing", {"idx": 1, "content": "正文内容"})
+def test_build_prompt_contains_rubric_article_and_platform():
+    art = {"idx": 1, "platform": "wb_output", "content": "正文内容"}
+    prompt = judge.build_prompt("RUBRIC", "housing", art)
     assert "RUBRIC" in prompt
     assert "正文内容" in prompt
+    assert "==文章平台==\nwb_output" in prompt
+    assert "不要跨平台套用" in prompt
+    assert "wb_output」一致" in prompt
     assert '"scores"' in prompt
     assert "严格 JSON" in prompt
 

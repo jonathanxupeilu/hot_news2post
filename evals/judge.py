@@ -60,17 +60,23 @@ def load_run(run_id: str) -> dict:
 
 
 def build_prompt(rubric: str, scenario: str, article: dict) -> str:
+    platform = article.get("platform") or "未知平台"
     return (
         "你是文章质量评审员。只评下面这一篇文章，按评分标准逐维打分。\n\n"
+        "第一步：读下面的「文章平台」字段，确认本文属于哪个平台。"
+        "所有维度（尤其 fit）按该平台的标准判断，不要从正文风格反推平台，"
+        "更不要跨平台套用另一个平台的正面锚点。\n\n"
         "==评分标准==\n" + rubric + "\n\n"
         f"==场景==\n{scenario}\n"
+        f"==文章平台==\n{platform}\n"
         f"==文章 idx==\n{article['idx']}\n"
         "==文章正文==\n" + article["content"] + "\n\n"
         "输出严格 JSON（不要代码块、不要解释文字），结构：\n"
         '{"scores":{"fact":1-5,"detail":1-5,"fit":1-5,"read":1-5,"title":1-5},'
-        '"critical":true|false,"evidence":{"fact":"原文片段","detail":"原文片段"},'
-        '"reason":"一句话总评"}\n'
+        '"critical":true|false,"evidence":{"fact":"原文片段","detail":"原文片段",'
+        '"fit":"原文片段"},"reason":"一句话总评"}\n'
         "每个扣分维度都必须引用原文片段；没有证据不要扣分。"
+        f"reason 里提到的平台必须与「{platform}」一致。"
     )
 
 
@@ -267,15 +273,14 @@ def main() -> None:
     t0 = time.time()
     scored = []
     for art in run["articles"]:
-        r = mock_one(art) if args.mock else judge_one(art, scenario, rubric, cfg)
-        topic = ""
         meta_art = next((a for a in run["meta"].get("articles", [])
                          if a.get("idx") == art["idx"]), None)
-        if meta_art:
-            topic = meta_art.get("topic") or ""
-        scored.append({"idx": art["idx"], "platform": meta_art.get("platform", "?")
-                       if meta_art else "?", "topic": topic, **r})
-        print(f"  idx={art['idx']}: total={r['total']} critical={r['critical']}")
+        platform = meta_art.get("platform", "?") if meta_art else "?"
+        topic = meta_art.get("topic") or "" if meta_art else ""
+        judge_input = {**art, "platform": platform, "topic": topic}
+        r = mock_one(judge_input) if args.mock else judge_one(judge_input, scenario, rubric, cfg)
+        scored.append({"idx": art["idx"], "platform": platform, "topic": topic, **r})
+        print(f"  idx={art['idx']} {platform}: total={r['total']} critical={r['critical']}")
 
     result = {
         "run_id": args.run_id,
