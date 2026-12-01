@@ -26,3 +26,6 @@ Thumbs.db
 .idea/
 .vscode/
 *.swp
+
+# AI 工作台本地数据（工作日志 / 会话记忆，非项目产物）
+.workbuddy/
