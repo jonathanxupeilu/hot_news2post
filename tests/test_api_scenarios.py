@@ -62,7 +62,7 @@ def test_config_exposes_all_scenarios(monkeypatch, tmp_path):
     _mock_env(monkeypatch, tmp_path)
     data = TestClient(main.app).get("/api/config").json()
     assert data["configured"] is True
-    assert [s["key"] for s in data["scenarios"]] == ["finance", "housing"]
+    assert [s["key"] for s in data["scenarios"]] == ["finance", "housing", "daily_review"]
     assert all(s["configured"] for s in data["scenarios"])
 
 

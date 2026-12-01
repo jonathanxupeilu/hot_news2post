@@ -43,7 +43,7 @@ python evals/extract.py 20261120-100546
 
 ### 1. 扁平模块布局 —— 最重要约束
 
-所有 Python 模块都在**项目根目录**，不是 `app/` 包：`main.py`、`app.py`、`coze_client.py`、`parser.py`、`scenarios.py`、`store.py`。**不要重新引入子目录包结构。**
+所有 Python 模块都在**项目根目录**，不是 `app/` 包：`main.py`、`app.py`、`coze_client.py`、`parser.py`、`scenarios.py`、`store.py`、`market_data.py`、`market_report.py`。**不要重新引入子目录包结构。**
 
 原因：ModelScope 创空间的网页上传器会把文件夹结构拍平（`app/` 里的文件会被散到根目录，import 全乱）。`design.md` 第 6 节画的 `app/` 子目录是早期设计稿，已过时，以当前扁平布局为准。Dockerfile 也是逐个 `COPY main.py coze_client.py ... ./`。
 
@@ -62,6 +62,8 @@ python evals/extract.py 20261120-100546
 - `POST /api/runs` body 带 `scenario`，后端按 `wf_id_for(scenario)` 选工作流；`_execute` 与下游完全场景无关。
 - **硬约束：所有场景共用 `*_output` 平台分组输出协议**。新增场景若改输出形态，就要给 `parser.parse_output` 加分支并补 Golden——尽量避免。
 - 新增场景的改动面：`scenarios.py` + `.env.example` + `Dockerfile`/`deploy_pkg` + 前端（自动读 `/api/config` 渲染 tab，无需硬编码）。
+- **`runner` 字段决定执行链**（2026-12-02 新增）：`runner="coze"` 走 `main._execute` + Coze 流式端点；`runner="local"` 走 `main._execute_local`——本地取数 + LLM 生成，不依赖 Coze。当前 `daily_review`（每日实盘盘点）是 local 场景。
+- **`daily_review` 数据流**：`market_data.get_snapshot`（取数层，当前仅 `mock` provider，真实数据源 token 后补）→ `market_report` 组装分析 prompt → 复用 `JUDGE_*` 百炼配置调 LLM → 产出 `*_output` 三平台协议 → `parse_output` / `store` 共用。它是**分层架构**：换真实数据源只加 `market_data` 的 provider 函数，换 LLM 只改 `JUDGE_*`，下游零改动。
 
 ### 3. 一次运行的数据流（core path）
 
@@ -160,7 +162,7 @@ data/runs/<run_id>/
 - `.env`：`COZE_API_TOKEN` / `COZE_WORKFLOW_ID`（财经）/ `COZE_HOUSING_WORKFLOW_ID`（上海买房）（已 gitignore，模板见 `.env.example`）。`main.py` 与 `app.py` 都 `load_dotenv()`。云端创空间需在空间环境变量里同样配置两个 wf_id。
 - `DATA_DIR` 环境变量可覆盖运行数据目录——改存储位置前先确认当前值（曾因 `KEY:value` 冒号写法导致静默为空）。
 - 部署到 ModelScope Docker 创空间（私有），容器端口 7860，密钥走空间环境变量，云端数据在 `/mnt/workspace/hot_news2post/runs`。
-- `deploy_pkg/` 是部署暂存目录，内容与根目录的 `main.py`/`app.py`/`coze_client.py`/`parser.py`/`scenarios.py`/`store.py`/`requirements.txt`/`Dockerfile`/`static/` 一一对应。**改了这些文件要同步到 `deploy_pkg/`**；新增根目录模块时记得 Dockerfile 与 deploy_pkg 都要加。
+- `deploy_pkg/` 是部署暂存目录，内容与根目录的 `main.py`/`app.py`/`coze_client.py`/`parser.py`/`scenarios.py`/`store.py`/`market_data.py`/`market_report.py`/`requirements.txt`/`Dockerfile`/`static/` 一一对应。**改了这些文件要同步到 `deploy_pkg/`**；新增根目录模块时记得 Dockerfile 与 deploy_pkg 都要加。
 
 ## 改动时的注意点
 

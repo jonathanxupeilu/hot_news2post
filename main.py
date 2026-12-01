@@ -11,8 +11,8 @@ from pydantic import BaseModel
 
 from coze_client import CozeError, run_workflow_stream
 from parser import parse_output
-from scenarios import (DEFAULT_SCENARIO, get_scenario, public_scenarios,
-                       validate_params, wf_id_for)
+from scenarios import (DEFAULT_SCENARIO, get_scenario, is_configured,
+                       public_scenarios, validate_params, wf_id_for)
 from store import RunStore
 
 load_dotenv()
@@ -57,19 +57,60 @@ def create_run(params: RunParams = RunParams()):
     err = validate_params(params.scenario, params.parameters)
     if err:
         raise HTTPException(400, err)
-    token = os.getenv("COZE_API_TOKEN", "").strip()
-    wf_id = wf_id_for(params.scenario)
-    if not token or "xxx" in token or not wf_id:
-        raise HTTPException(
-            400,
-            f"场景「{cfg['name']}」未配置：请检查 COZE_API_TOKEN 与 {cfg['wf_id_env']}（真实值）")
+    runner = cfg.get("runner", "coze")
+    if runner == "local":
+        if not is_configured(params.scenario):
+            raise HTTPException(
+                400, f"场景「{cfg['name']}」未配置：请检查 JUDGE_API_KEY / JUDGE_BASE_URL / JUDGE_MODEL")
+    else:
+        token = os.getenv("COZE_API_TOKEN", "").strip()
+        wf_id = wf_id_for(params.scenario)
+        if not token or "xxx" in token or not wf_id:
+            raise HTTPException(
+                400,
+                f"场景「{cfg['name']}」未配置：请检查 COZE_API_TOKEN 与 {cfg['wf_id_env']}（真实值）")
     run_id = store.create_run(params.scenario)
     with _lock:
         _runs[run_id] = {"events": [], "status": "running", "started": time.time()}
     store.set_status(run_id, "running")
-    threading.Thread(target=_execute, args=(run_id, token, wf_id, params.parameters),
-                     daemon=True).start()
+    if runner == "local":
+        threading.Thread(target=_execute_local,
+                         args=(run_id, params.parameters), daemon=True).start()
+    else:
+        threading.Thread(target=_execute,
+                         args=(run_id, token, wf_id, params.parameters), daemon=True).start()
     return {"run_id": run_id}
+
+
+def _execute_local(run_id: str, parameters: dict) -> None:
+    """本地执行链（daily_review）：取数 → LLM → *_output → 复用 parser/store。"""
+    from market_report import generate, mock_generate
+
+    def push(ev: dict) -> None:
+        with _lock:
+            _runs[run_id]["events"].append(ev)
+        store.append_event(run_id, ev)
+
+    try:
+        date = (parameters.get("date") or "").strip() or None
+        period = (parameters.get("period") or "close").strip()
+        holdings = (parameters.get("holdings") or "").strip()
+        provider = (parameters.get("provider") or "mock").strip()
+        push({"type": "message", "node_title": "取数", "content": f"provider={provider} period={period}"})
+        if provider == "mock":
+            final_raw = mock_generate(date, period, holdings)
+        else:
+            final_raw = generate(date, period, holdings, provider)
+        push({"type": "done", "output": final_raw})
+        parsed = parse_output(final_raw)
+        store.save_articles(run_id, parsed)
+        with _lock:
+            _runs[run_id]["status"] = "done"
+        store.set_status(run_id, "done")
+    except Exception as e:
+        with _lock:
+            _runs[run_id]["status"] = "error"
+        store.set_status(run_id, "error", error=str(e))
 
 
 def _execute(run_id: str, token: str, wf_id: str, parameters: dict) -> None:

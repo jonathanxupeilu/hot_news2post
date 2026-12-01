@@ -18,7 +18,7 @@ def test_two_scenarios_registered():
 
 def test_public_scenarios_expose_schema_without_env_name():
     pub = scenarios.public_scenarios()
-    assert [s["key"] for s in pub] == ["finance", "housing"]
+    assert [s["key"] for s in pub] == ["finance", "housing", "daily_review"]
     assert pub[1]["params_schema"][0]["key"] == "budget"
     assert all("wf_id_env" not in s for s in pub)
 
