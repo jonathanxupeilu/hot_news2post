@@ -43,7 +43,7 @@ python evals/extract.py 20261120-100546
 
 ### 1. 扁平模块布局 —— 最重要约束
 
-所有 Python 模块都在**项目根目录**，不是 `app/` 包：`main.py`、`app.py`、`coze_client.py`、`parser.py`、`scenarios.py`、`store.py`、`market_data.py`、`market_report.py`。**不要重新引入子目录包结构。**
+所有 Python 模块都在**项目根目录**，不是 `app/` 包：`main.py`、`app.py`、`coze_client.py`、`parser.py`、`scenarios.py`、`store.py`、`market_data.py`、`market_report.py`、`holdings.py`、`export_holdings.py`。**不要重新引入子目录包结构。**
 
 原因：ModelScope 创空间的网页上传器会把文件夹结构拍平（`app/` 里的文件会被散到根目录，import 全乱）。`design.md` 第 6 节画的 `app/` 子目录是早期设计稿，已过时，以当前扁平布局为准。Dockerfile 也是逐个 `COPY main.py coze_client.py ... ./`。
 
@@ -64,6 +64,7 @@ python evals/extract.py 20261120-100546
 - 新增场景的改动面：`scenarios.py` + `.env.example` + `Dockerfile`/`deploy_pkg` + 前端（自动读 `/api/config` 渲染 tab，无需硬编码）。
 - **`runner` 字段决定执行链**（2026-12-02 新增）：`runner="coze"` 走 `main._execute` + Coze 流式端点；`runner="local"` 走 `main._execute_local`——本地取数 + LLM 生成，不依赖 Coze。当前 `daily_review`（每日实盘盘点）是 local 场景。
 - **`daily_review` 数据流**：`market_data.get_snapshot`（取数层，当前仅 `mock` provider，真实数据源 token 后补）→ `market_report` 组装分析 prompt → 复用 `JUDGE_*` 百炼配置调 LLM → 产出 `*_output` 三平台协议 → `parse_output` / `store` 共用。它是**分层架构**：换真实数据源只加 `market_data` 的 provider 函数，换 LLM 只改 `JUDGE_*`，下游零改动。
+- **持仓来源**（2026-12-02）：腾讯文档个人版「投资组合追踪器20261009」（`file_id=UsZfhXbzxfaI`，`sheet_id=BB08J2` 即 XPL 子表）。会话里用腾讯文档 MCP 取 `sheet.get_cell_data` → 存成 `.tmp_xpl_cells.json` → `python export_holdings.py .tmp_xpl_cells.json` 写入 `data/holdings.json`（gitignore，45 只持仓、总资产约 152.8 万）。**后端只读这个本地快照，不碰腾讯文档鉴权**。`holdings.py` 负责摘要（总资产/三类占比/行业/重仓 Top10），`market_report` 在表单留空时自动带上；表单手填优先。持仓变动后重跑导出即可。
 
 ### 3. 一次运行的数据流（core path）
 

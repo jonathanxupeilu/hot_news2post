@@ -12,6 +12,7 @@ from pathlib import Path
 import httpx
 from dotenv import load_dotenv
 
+from holdings import format_for_prompt, load_holdings
 from market_data import format_snapshot, get_snapshot
 
 ROOT = Path(__file__).resolve().parent
@@ -44,6 +45,9 @@ def llm_config() -> dict:
 
 
 def build_user_prompt(snapshot: dict, holdings: str) -> str:
+    # 表单手填优先；否则用本地快照（data/holdings.json，由腾讯文档导出）
+    if not holdings.strip():
+        holdings = format_for_prompt(load_holdings())
     return (
         "==行情快照==\n" + format_snapshot(snapshot) + "\n\n"
         "==我的持仓==\n" + (holdings.strip() or "（未提供持仓，跳过第 4 步，不要虚构持仓）") + "\n\n"
@@ -108,6 +112,8 @@ def mock_generate(date: str, period: str, holdings: str) -> str:
     """Mock 生成：不调 LLM，产出合协议的 raw，用于第一轮测试。"""
     snapshot = get_snapshot(date, period, "mock")
     trend = snapshot["all_a_trend"]
+    if not holdings.strip():
+        holdings = format_for_prompt(load_holdings()).splitlines()[0]
     body = (
         f"# {date} 实盘盘点：全A{trend}\n\n"
         f"## 走势与归因\n全A今日{trend}，消息面关注并购重组新规与流动性投放。\n\n"

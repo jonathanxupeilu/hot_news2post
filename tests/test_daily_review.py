@@ -76,3 +76,19 @@ def test_daily_review_run_end_to_end(monkeypatch, tmp_path):
     assert meta["parsed_ok"] is True
     assert len(meta["articles"]) == 3
     assert [p["key"] for p in meta["platforms"]] == ["gzh_output", "wb_output", "xhs_output"]
+
+
+def test_holdings_snapshot_summary():
+    from holdings import load_holdings, summarize
+    data = load_holdings()
+    assert data["positions"], "持仓快照未生成（先跑 export_holdings.py）"
+    s = summarize(data)
+    assert s["position_count"] == len([p for p in data["positions"] if p["rmb_value"] > 0])
+    assert "收息股" in s["by_class"] and "进攻型" in s["by_class"]
+    assert "腾讯控股" in [p["name"] for p in s["top_holdings"]]
+
+
+def test_mock_generate_uses_holdings_snapshot(monkeypatch):
+    from market_report import mock_generate
+    raw = mock_generate("2026-12-02", "close", "")
+    assert "持仓快照" in raw or "未提供持仓" not in raw
