@@ -264,6 +264,19 @@ def _is_rejection(item) -> bool:
     return not _BOOK_TITLE_RE.search(s) and any(m in s for m in _REJECT_MARKERS)
 
 
+def _is_tag_line(text: str) -> bool:
+    """整行只是话题标签时返回 True（微博首行常见 `#标签1 #标签2` 或 `上海买房 #标签1 #标签2`）。
+
+    判定：至少 2 个 `#` 开头的 token，且非标签 token 最多 1 个。
+    单标签的 `别再乱买房 #上海买房#` 不算纯标签行，仍可能是标题。
+    """
+    tokens = text.split()
+    if len(tokens) < 2:
+        return False
+    tags = [t for t in tokens if t.startswith("#")]
+    return len(tags) >= 2 and len(tokens) - len(tags) <= 1
+
+
 def _title_of(s: str, index: int) -> str:
     """提取一篇的标题。
 
@@ -387,7 +400,7 @@ def _title_of(s: str, index: int) -> str:
                         continue
                     if re.match(r"^【[^】]*标题[^】]*】", n):
                         continue
-                    if re.match(r"^#\S+\s+#\S+", n):  # 话题标签行
+                    if _is_tag_line(n):  # 话题标签行（可带前置短词）
                         continue
                     m_style = re.match(r"^\d+[\.、]\s*\*\*[^*]+\*\*\s*[:：]\s*\*([^*]+)\*", n)
                     if m_style:
@@ -419,7 +432,7 @@ def _title_of(s: str, index: int) -> str:
                         continue
                     if re.match(r"^【[^】]*标题[^】]*】", n):
                         continue
-                    if re.match(r"^#\S+\s+#\S+", n):  # 话题标签行
+                    if _is_tag_line(n):  # 话题标签行（可带前置短词）
                         continue
                     if re.match(r"^[✅❌💡🔹📊🤔🔥][^\n]{0,8}[：:]", n):  # 段落小标题
                         continue
@@ -428,8 +441,11 @@ def _title_of(s: str, index: int) -> str:
         return first_struct[:90]
     # 回退 5：首个非空、非分隔符、非话题标签行
     for line in lines:
-        t = line.strip().lstrip("#").strip()
-        if t and t not in ("---", "***", "___") and not t.startswith("#"):
+        raw = line.strip()
+        if not raw or raw in ("---", "***", "___") or _is_tag_line(raw):
+            continue
+        t = raw.lstrip("#").strip()
+        if t and not t.startswith("#"):
             return t.strip("*` ").rstrip("# ")[:90]
     return f"话题{index}"
 

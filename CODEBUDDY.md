@@ -58,6 +58,7 @@ python evals/extract.py 20261120-100546
 前端「场景选项卡」与后端工作流选择的**唯一真源**。当前两个场景：`finance`（财经热点，wf_id 用旧变量 `COZE_WORKFLOW_ID`）、`housing`（上海买房投资/避坑/咨询，wf_id 用 `COZE_HOUSING_WORKFLOW_ID`）。
 
 - 每个场景配置 `key/name/icon/tagline/hero/desc/run_label/wf_id_env/params_schema`；`params_schema` 同时驱动前端动态表单与后端 `validate_params` 必填/枚举校验。
+- **`params_schema` 必须与 Coze 工作流「开始」节点的变量名逐字一致**。踩过的坑：`district` 在工作流侧没接进写手节点 → 无论传什么都输出同一个区；`extra` 在我们 schema 里有、工作流没有 → 前端显示输入框但填了无效（2026-12-01 已移除 `extra`）。当前 housing 为 4 个必填参数：`budget`/`district`/`purpose`/`angle`。
 - `POST /api/runs` body 带 `scenario`，后端按 `wf_id_for(scenario)` 选工作流；`_execute` 与下游完全场景无关。
 - **硬约束：所有场景共用 `*_output` 平台分组输出协议**。新增场景若改输出形态，就要给 `parser.parse_output` 加分支并补 Golden——尽量避免。
 - 新增场景的改动面：`scenarios.py` + `.env.example` + `Dockerfile`/`deploy_pkg` + 前端（自动读 `/api/config` 渲染 tab，无需硬编码）。
@@ -98,6 +99,7 @@ POST /api/runs
 - **组织维度：平台为主**（2026-11-18 确认）。前端按平台 Tab 分类展示，不做跨平台话题对齐——各平台标题高度异质（X 英文反引号 / 公众号《》/ 微博话题标签 / 小红书 emoji），对齐不可靠。每篇用自己的标题，优先级：标题推荐段《》→「标题/主标题：」/【标题】标注 → 同行《》/反引号 → 正文标题行（跳 `---` 与结构说明型标题）→ 英文「**风格**: *标题*」→ 全文《》→ 无标题回退「话题N」。`---` 开头、`【标题】`、`Adapted … Titles` 复合元素是 2026-11-19 二次优化后的真实形态，Golden 已覆盖。
 - **结构说明行判定 `_is_struct_title`**（2026-11-30 修）：中文元词（长文/文案/核心逻辑/正文…）只在**短行 ≤20 字**或**冒号前缀 ≤12 字**命中时才算结构说明；长行含元词是正常标题（真实踩坑：「# 800-1200万…投资：板块核心逻辑」曾被判结构说明，微博标题被冒号截成「板块核心逻辑」、小红书标题被整行跳过取到正文首条）。英文元词保持命中即判定。**话题标签行判定**同理要排除 `#{1,6}\s` 开头：「# 标题文字#」（# 后有空格）是 markdown 标题贴了话题尾巴，不能当 `#话题#` 跳过。两种形态已有 Golden `title_meta_word_in_real_title` 覆盖。
 - **标题列表形态**（2026-12-01，`house_in_shanghai` 重发版）：平台值是纯 markdown 字符串（结束节点输出类型 str，非 array），标题以「`### N个吸睛标题` + `1. 《X》`」列表给出。结构说明行后的候选行必须**先取《》内容**，否则会返回「1. 《X》」整行。Golden `housing_plain_markdown_str_titles_list` 覆盖。
+- **纯话题标签行不作标题**（2026-12-01）：微博常把 `#上海买房 #大宁买房 #静安改善` 放在首行，且没有真标题。`_is_tag_line` 判定「≥2 个 `#` token 且非标签 token ≤1」即跳过，回退到开篇 hook；单标签的 `别再乱买房 #上海买房#` 不跳过（仍可能是标题）。Golden `housing_wb_tag_line_first` 覆盖。
 - **文生图提示词元素保留**（2026-11-19 口径）：workflow 在 `xhs_output` 等平台额外产出「文生图提示词」元素，非拒答，**照常入库、前端一起显示**（用户后续流程再加工），不过滤。
 - **存储/API**：store 按全局 idx 落盘，meta 存 `platforms` 清单 + 每篇 platform 字段；API `/articles` 返回 `{platforms, articles}`，旧 run 自动从 articles 推导平台清单。
 - **拒答过滤**：命中「无法为你创作/请你（您）提供具体财经热点/为你改写出贴合平台传播特性/不符合财经…」且无《标题》的元素**过滤不入库**，按平台与总计记入 skipped。2026-11-24 新 workflow 的微博拒答是索要「初稿或需要处理的内容」再改写，marker 用「提供具体的财经热点」「为你改写」覆盖敬语变体。
@@ -110,7 +112,7 @@ POST /api/runs
 
 ### 5.1 评测 `evals/`（解析层唯一真源）
 
-- `evals/golden.jsonl` 是 Golden **唯一真源**（46 例，含 source_run/form/note/expect）；`tests/test_parser.py` 只做 `pytest.mark.parametrize` 参数化加载 + 调 `evals.evaluate.check_case`，**不内联任何 Golden 数据或断言**。改 Golden 一律改 jsonl。
+- `evals/golden.jsonl` 是 Golden **唯一真源**（47 例，含 source_run/form/note/expect）；`tests/test_parser.py` 只做 `pytest.mark.parametrize` 参数化加载 + 调 `evals.evaluate.check_case`，**不内联任何 Golden 数据或断言**。改 Golden 一律改 jsonl。
 - 判定分四层：L0 契约健康（run 级，端点/事件/结构）/ L1 结构正确性 / L2 标题正确性（按平台与 form 分组）/ L3 规范化。L0+L1 是硬门禁，L2/L3 是软指标（WARN 非 FAIL）。口径见 `evals/README.md`。
 - `python evals/evaluate.py` 跑全量并写 `evals/reports/`；`python evals/extract.py <run_id>` 从真实 run 抽取候选到 `evals/candidates/`，**人工确认后才入 golden.jsonl**（防当次解析结果自我印证）。
 - `evals/` 不进 `deploy_pkg/`（部署无关）。
