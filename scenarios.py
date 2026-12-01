@@ -37,8 +37,6 @@ SCENARIOS = {
              "options": ["投资", "自住", "咨询"], "default": "投资", "required": True},
             {"key": "angle", "label": "内容角度", "type": "select",
              "options": ["避坑", "板块分析", "买房咨询"], "default": "避坑", "required": True},
-            {"key": "extra", "label": "补充说明", "type": "textarea",
-             "placeholder": "选填：目标读者、想强调的点…", "required": False},
         ],
     },
 }
