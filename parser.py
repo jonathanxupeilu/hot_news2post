@@ -368,6 +368,10 @@ def _title_of(s: str, index: int) -> str:
                     n = nxt.strip()
                     if not n or n in ("---", "***", "___"):
                         continue
+                    # 候选行里的《标题》优先（「### N个吸睛标题」+「1. 《X》」形态）
+                    bmn = _BOOK_TITLE_RE.search(n)
+                    if bmn and len(bmn.group(1).strip()) > 2:
+                        return bmn.group(1).strip()[:90]
                     # 微博单话题标签行 #标题# → 去首尾 # 作为标题（BC-004）
                     sm = re.match(r"^#([^#]+)#$", n)
                     if sm and len(sm.group(1).strip()) > 3:
