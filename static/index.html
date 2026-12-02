@@ -111,6 +111,9 @@
     font-size: 13.5px; color: var(--text); background: #fff; outline: none; font-family: inherit; }
   .pf-input:focus { border-color: var(--accent); }
   textarea.pf-input { min-height: 64px; resize: vertical; }
+  .snapshot-hint { font-size: 12.5px; color: #5c665f; background: #f6f5f1;
+    border: 1px solid var(--border); border-radius: 8px; padding: 9px 12px; margin: -6px 0 16px; }
+  .snapshot-hint.warn { color: #a4442f; background: #fdf3f0; border-color: #f0cfc6; }
 
   /* 平台选项卡 */
   .platform-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 18px;
@@ -199,6 +202,7 @@
         </div>
         <p class="desc" id="run-desc">执行 Coze 工作流：抓取新闻 → 选取财经热点 → 知识库匹配分析框架 → 生成各话题初稿。</p>
         <div id="params-form" class="params-form" hidden></div>
+        <div id="snapshot-hint" class="snapshot-hint" hidden></div>
         <details id="log-panel" hidden>
           <summary>执行日志</summary>
           <pre id="log"></pre>
@@ -307,9 +311,10 @@ function renderParamsForm() {
     let input;
     if (f.type === "select") {
       input = document.createElement("select");
-      for (const opt of f.options || []) {
+      for (const raw of f.options || []) {
+        const opt = typeof raw === "string" ? { value: raw, label: raw } : raw;
         const o = document.createElement("option");
-        o.value = opt; o.textContent = opt; input.appendChild(o);
+        o.value = opt.value; o.textContent = opt.label || opt.value; input.appendChild(o);
       }
       if (f.default) input.value = f.default;
     } else if (f.type === "textarea") {
@@ -321,8 +326,35 @@ function renderParamsForm() {
     }
     input.className = "pf-input"; input.dataset.key = f.key;
     if (f.required) input.required = true;
+    if (f.key === "period" || f.key === "provider") {
+      input.addEventListener("change", () => updateSnapshotHint(s));
+    }
     item.appendChild(label); item.appendChild(input); box.appendChild(item);
   }
+  updateSnapshotHint(s);
+}
+
+/* 行情快照提示：让「点按钮之前」就知道用的是哪一天的数据 */
+async function updateSnapshotHint(s) {
+  const box = $("snapshot-hint");
+  if (!box) return;
+  const hasProvider = s && (s.params_schema || []).some(f => f.key === "provider");
+  if (!hasProvider) { box.hidden = true; return; }
+  box.hidden = false; box.className = "snapshot-hint"; box.textContent = "正在检查行情快照…";
+  const sel = document.querySelector('#params-form [data-key="period"]');
+  const period = sel ? sel.value : "close";
+  const pname = period === "noon" ? "午间" : "收盘";
+  try {
+    const d = await (await fetch("/api/snapshots")).json();
+    const hit = (d.snapshots || []).filter(x => x.period === period);
+    if (!hit.length) {
+      box.className = "snapshot-hint warn";
+      box.textContent = `还没有${pname}行情快照。请先在对话里拉取当日行情落盘（python make_snapshot.py），或把「数据源」切到 Mock 演示。`;
+      return;
+    }
+    const latest = hit[0];
+    box.textContent = `将使用最新${pname}快照：${latest.date}（落盘于 ${latest.mtime}）。日期留空时自动取最新一份。`;
+  } catch { box.hidden = true; }
 }
 
 function applyScenario() {

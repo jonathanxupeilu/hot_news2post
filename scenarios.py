@@ -60,7 +60,9 @@ SCENARIOS = {
             {"key": "holdings", "label": "我的持仓", "type": "textarea",
              "placeholder": "如：科创50ETF 40%、红利ETF 20%、半导体个股 40%", "required": False},
             {"key": "provider", "label": "数据源", "type": "select",
-             "options": ["mock"], "default": "mock", "required": True},
+             "options": [{"value": "file", "label": "真实行情快照"},
+                         {"value": "mock", "label": "Mock 演示数据"}],
+             "default": "file", "required": True},
         ],
     },
 }
@@ -103,6 +105,14 @@ def public_scenarios() -> list[dict]:
     ]
 
 
+def _option_values(field: dict) -> list[str]:
+    """选项可能是纯字符串，也可能是 {value,label}（给前端显示中文标签）。"""
+    out = []
+    for opt in field.get("options", []):
+        out.append(opt["value"] if isinstance(opt, dict) else str(opt))
+    return out
+
+
 def validate_params(key: str, parameters: dict) -> str | None:
     """校验必填与枚举值，返回错误文案或 None。"""
     cfg = get_scenario(key)
@@ -116,8 +126,8 @@ def validate_params(key: str, parameters: dict) -> str | None:
             if field.get("required"):
                 missing.append(field["label"])
             continue
-        if field.get("type") == "select" and text not in field.get("options", []):
-            bad.append(f"{field['label']}需为 {'/'.join(field['options'])} 之一")
+        if field.get("type") == "select" and text not in _option_values(field):
+            bad.append(f"{field['label']}需为 {'/'.join(_option_values(field))} 之一")
     if missing:
         return "请填写：" + "、".join(missing)
     if bad:

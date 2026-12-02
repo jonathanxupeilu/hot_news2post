@@ -10,6 +10,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
 from coze_client import CozeError, run_workflow_stream
+from market_data import list_snapshots
 from parser import parse_output
 from scenarios import (DEFAULT_SCENARIO, get_scenario, is_configured,
                        public_scenarios, validate_params, wf_id_for)
@@ -47,6 +48,12 @@ def config():
     # configured 保留给旧前端：任一场景可用即为已就绪；新前端按场景读各自 configured
     return {"configured": any(s["configured"] for s in scenarios),
             "scenarios": scenarios}
+
+
+@app.get("/api/snapshots")
+def api_snapshots(period: str | None = None):
+    """已落盘的真实行情快照清单（前端用它提示「这次用的是哪一天的数据」）。"""
+    return {"snapshots": list_snapshots(period)}
 
 
 @app.post("/api/runs")
