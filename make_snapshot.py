@@ -10,7 +10,7 @@
       "indices": {"all_a": {"code": "000985", "name": "中证全指",
                             "open": 5048.29, "high": 5081.90, "low": 5014.13,
                             "close": 5039.57, "prev_close": 5091.30,
-                            "amount": 1822957033800, "pct_5d": -1.2, "pct_20d": 3.4}},
+                            "amount": 920000000000, "pct_5d": -1.2, "pct_20d": 3.4}},
       "industries": [{"name": "小金属", "pct": 4.32, "leader": "北方稀土",
                       "leader_pct": 10.01, "pct_5d": 12.44,
                       "driver": "行业整体", "news": "稀土出口配额收紧"}],
