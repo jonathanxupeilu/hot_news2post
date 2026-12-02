@@ -48,6 +48,7 @@ _BACKTICK_RE = re.compile(r"`([^`]{6,120})`")
 # 真实踩坑——「# 800-1200万…投资：板块核心逻辑」整行含「核心逻辑」，一刀切会把它当结构说明，
 # 导致微博标题被冒号截成「板块核心逻辑」、小红书标题被跳过。英文元词保持命中即判定（原行为）。
 _STRUCT_META_CN = ("长文", "文案", "适配", "改写", "版本", "标题", "结构", "说明", "提示词",
+                   "公众号文章",
                    "图文", "竖版", "全文", "热点引入", "核心逻辑", "观点总结", "正文", "结语",
                    "开头", "结尾", "正文结构")
 _STRUCT_META_EN = ("titles", "article", "introduction", "logic", "takeaway", "chain",
@@ -273,6 +274,11 @@ def _is_tag_line(text: str) -> bool:
     tokens = text.split()
     if len(tokens) < 2:
         return False
+    # 任一 token 过长（>30 字）说明正文和话题标签被空格粘成了一段：
+    # 微博把 300 字 hook 和末尾「#标签1# #标签2#」写在同一行时会命中，
+    # 此时第一个 token 虽以正文开头却含 #，旧逻辑把它算进 tags 而误判为纯标签行。
+    if any(len(t) > 30 for t in tokens):
+        return False
     tags = [t for t in tokens if t.startswith("#")]
     return len(tags) >= 2 and len(tokens) - len(tags) <= 1
 
@@ -389,6 +395,10 @@ def _title_of(s: str, index: int) -> str:
                     sm = re.match(r"^#([^#]+)#$", n)
                     if sm and len(sm.group(1).strip()) > 3:
                         return sm.group(1).strip()[:90]
+                    # 话题标签行先排除：结构说明后紧跟「#标签1 #标签2」时，
+                    # 下面的 markdown 正则会把 # 当标题符、把标签串当标题（BC-005）
+                    if _is_tag_line(n):
+                        continue
                     # markdown 标题行：去 # 后若是结构说明则跳过，否则就是真标题
                     mh = re.match(r"^#{1,6}\s*(.+)$", n)
                     if mh:
