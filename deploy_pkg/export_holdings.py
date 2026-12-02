@@ -4,7 +4,8 @@
     python export_holdings.py <xpl_cells.json>
 
 xpl_cells.json 由会话调用腾讯文档 sheet.get_cell_data 拿到：
-    file_id=UsZfhXbzxfaI  sheet_id=BB08J2（XPL 子表）  end_col=15 end_row=60
+    在会话里按表格名定位 file_id / sheet_id（XPL 子表），end_col=15 end_row=60。
+    具体文档 ID 属私人凭据，不写进公开仓库，只在会话里使用。
 
 后端服务不调本脚本，只读导出的 data/holdings.json（已 gitignore）。
 """
@@ -53,7 +54,7 @@ def parse_cells(cells: list[dict]) -> dict:
     return {
         "as_of": datetime.now().strftime("%Y-%m-%d"),
         "source": "腾讯文档 投资组合追踪器20261009 / XPL",
-        "file_id": "UsZfhXbzxfaI",
+        "file_id": "private-tencent-doc",
         "total_assets": round(total, 2),
         "positions": positions,
     }
@@ -62,7 +63,7 @@ def parse_cells(cells: list[dict]) -> dict:
 def main() -> None:
     if len(sys.argv) < 2:
         print("用法: python export_holdings.py <xpl_cells.json>")
-        print("xpl_cells.json 由腾讯文档 sheet.get_cell_data 导出（file_id=UsZfhXbzxfaI sheet_id=BB08J2）")
+        print("xpl_cells.json 由腾讯文档 sheet.get_cell_data 导出（文档 ID 在会话里查，不入库）")
         sys.exit(1)
     src = Path(sys.argv[1])
     cells = json.loads(src.read_text(encoding="utf-8"))["cells"]
