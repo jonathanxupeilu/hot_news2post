@@ -43,7 +43,7 @@ python evals/extract.py 20261120-100546
 
 ### 1. 扁平模块布局 —— 最重要约束
 
-所有 Python 模块都在**项目根目录**，不是 `app/` 包：`main.py`、`app.py`、`coze_client.py`、`parser.py`、`scenarios.py`、`store.py`、`market_data.py`、`market_report.py`、`holdings.py`、`export_holdings.py`。**不要重新引入子目录包结构。**
+所有 Python 模块都在**项目根目录**，不是 `app/` 包：`main.py`、`app.py`、`coze_client.py`、`parser.py`、`scenarios.py`、`store.py`、`market_data.py`、`market_report.py`、`image_gen.py`、`image_search.py`、`holdings.py`、`export_holdings.py`、`make_snapshot.py`。**不要重新引入子目录包结构。**（2026-12-03 新增配图两模块：`image_search.py` 文搜图主通道、`image_gen.py` AI 生成备用通道。）
 
 原因：ModelScope 创空间的网页上传器会把文件夹结构拍平（`app/` 里的文件会被散到根目录，import 全乱）。`design.md` 第 6 节画的 `app/` 子目录是早期设计稿，已过时，以当前扁平布局为准。Dockerfile 也是逐个 `COPY main.py coze_client.py ... ./`。
 
@@ -61,9 +61,11 @@ python evals/extract.py 20261120-100546
 - **`params_schema` 必须与 Coze 工作流「开始」节点的变量名逐字一致**。踩过的坑：`district` 在工作流侧没接进写手节点 → 无论传什么都输出同一个区；`extra` 在我们 schema 里有、工作流没有 → 前端显示输入框但填了无效（2026-12-01 已移除 `extra`）。当前 housing 为 4 个必填参数：`budget`/`district`/`purpose`/`angle`。
 - `POST /api/runs` body 带 `scenario`，后端按 `wf_id_for(scenario)` 选工作流；`_execute` 与下游完全场景无关。
 - **硬约束：所有场景共用 `*_output` 平台分组输出协议**。新增场景若改输出形态，就要给 `parser.parse_output` 加分支并补 Golden——尽量避免。
+- **输出协议三次变更（2026-12-03，同日）**：`*_url` 出图数组（已废弃，`meta.assets` 兼容留档，前端不再自动展示）→ `prompt_gzh/wb/xhs` 文生图提示词（按篇对齐挂 `prompt`，长度不齐整平台不挂；微博后又确认不需要生图，工作流现只发 `prompt_gzh`/`prompt_xhs`）→ 配图主通道改为前端「搜索配图」按钮走百炼**文搜图**（Responses API `web_search_image`，sk-sp key 扣 Credits；真实互联网图有标题-内容错配的噪声，所以必须候选网格人选，adopt 零成本换图）。详见 CLAUDE.md 5.1。
 - 新增场景的改动面：`scenarios.py` + `.env.example` + `Dockerfile`/`deploy_pkg` + 前端（自动读 `/api/config` 渲染 tab，无需硬编码）。
 - **`runner` 字段决定执行链**（2026-12-02 新增）：`runner="coze"` 走 `main._execute` + Coze 流式端点；`runner="local"` 走 `main._execute_local`——本地取数 + LLM 生成，不依赖 Coze。当前 `daily_review`（每日实盘盘点）是 local 场景。
-- **`daily_review` 数据流**：`market_data.get_snapshot`（取数层，当前仅 `mock` provider，真实数据源 token 后补）→ `market_report` 组装分析 prompt → 复用 `JUDGE_*` 百炼配置调 LLM → 产出 `*_output` 三平台协议 → `parse_output` / `store` 共用。它是**分层架构**：换真实数据源只加 `market_data` 的 provider 函数，换 LLM 只改 `JUDGE_*`，下游零改动。
+- **`daily_review` 数据流**（2026-12-03 更新）：`market_data.get_snapshot`（取数层，provider `file`（默认，读 `data/snapshots/{date}_{period}.json` 真实快照）/ `mock`（回归演示））→ `market_report` 组装分析 prompt → 复用 `JUDGE_*` 百炼配置调 LLM → 产出 `*_output` 三平台协议 → `parse_output` / `store` 共用。它是**分层架构**：换真实数据源只加 `market_data` 的 provider 函数，换 LLM 只改 `JUDGE_*`，下游零改动。
+- **快照流水线**（2026-12-03）：金融数据源鉴权绑在对话会话上，后端进程拿不到，所以取数与写稿解耦——对话内拉行情 → 手写原始数字草稿（开高低收/昨收/成交额）→ `python make_snapshot.py draft.json` 规范化落盘（算涨跌幅、成交额转亿、全A走势四分类、必填校验）→ 后端只读文件。**归因（driver/news）必须人填真实消息，脚本与 LLM 都不猜**。`GET /api/snapshots` 列出已落盘快照供前端提示用哪一天。注意指数代码：`value_lowvol` 用 930955「中证红利低波动100」，勿与 931052「中证国信价值」混用。
 - **持仓来源**（2026-12-02）：腾讯文档个人版「投资组合追踪器20261009」（文档 ID 在会话里按表格名定位，属私人凭据不入库；XPL 子表）。会话里用腾讯文档 MCP 取 `sheet.get_cell_data` → 存成 `.tmp_xpl_cells.json` → `python export_holdings.py .tmp_xpl_cells.json` 写入 `data/holdings.json`（gitignore，45 只持仓、总资产约 152.8 万）。**后端只读这个本地快照，不碰腾讯文档鉴权**。`holdings.py` 负责摘要（总资产/三类占比/行业/重仓 Top10），`market_report` 在表单留空时自动带上；表单手填优先。持仓变动后重跑导出即可。
 
 ### 3. 一次运行的数据流（core path）
@@ -116,7 +118,7 @@ POST /api/runs
 
 ### 5.1 评测 `evals/`（解析层唯一真源）
 
-- `evals/golden.jsonl` 是 Golden **唯一真源**（47 例，含 source_run/form/note/expect）；`tests/test_parser.py` 只做 `pytest.mark.parametrize` 参数化加载 + 调 `evals.evaluate.check_case`，**不内联任何 Golden 数据或断言**。改 Golden 一律改 jsonl。
+- `evals/golden.jsonl` 是 Golden **唯一真源**（50 例，含 source_run/form/note/expect）；`tests/test_parser.py` 只做 `pytest.mark.parametrize` 参数化加载 + 调 `evals.evaluate.check_case`，**不内联任何 Golden 数据或断言**。改 Golden 一律改 jsonl。
 - 判定分四层：L0 契约健康（run 级，端点/事件/结构）/ L1 结构正确性 / L2 标题正确性（按平台与 form 分组）/ L3 规范化。L0+L1 是硬门禁，L2/L3 是软指标（WARN 非 FAIL）。口径见 `evals/README.md`。
 - `python evals/evaluate.py` 跑全量并写 `evals/reports/`；`python evals/extract.py <run_id>` 从真实 run 抽取候选到 `evals/candidates/`，**人工确认后才入 golden.jsonl**（防当次解析结果自我印证）。
 - `evals/` 不进 `deploy_pkg/`（部署无关）。
