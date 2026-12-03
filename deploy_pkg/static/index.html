@@ -68,17 +68,27 @@
   .chip.error { background: #fdeae7; color: var(--danger); }
   .chip.created { background: #eeefed; color: #777; }
 
+  [hidden] { display: none !important; }  /* 作者 display 样式会盖掉 hidden 属性，必须全局兜底 */
+
   .step-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 16px; }
   .hint { font-size: 12.5px; color: var(--muted); }
   .hint.err { color: var(--danger); }
-  .btn-primary { background: var(--accent); color: #fff; border: none; border-radius: 9px;
-    padding: 10px 22px; font-size: 14px; font-weight: 600; cursor: pointer; transition: background .15s; }
-  .btn-primary:hover { background: var(--accent-hover); }
-  .btn-primary:disabled { opacity: .5; cursor: not-allowed; }
-  .btn-ghost { background: transparent; border: 1px solid var(--border); border-radius: 8px;
-    padding: 6px 14px; cursor: pointer; font-size: 13px; color: #4d564f; }
-  .btn-ghost:hover { background: #f2f1ed; }
-  .btn-sm { padding: 5px 12px; font-size: 12.5px; }
+  .btn-primary { background: var(--accent); color: #fff; border: none; border-radius: 999px;
+    padding: 10px 22px; font-size: 14px; font-weight: 600; cursor: pointer; transition: background .15s, box-shadow .15s; }
+  .btn-primary:hover { background: var(--accent-hover); box-shadow: 0 2px 8px rgba(30,40,35,.14); }
+  .btn-primary:disabled { opacity: .5; cursor: not-allowed; box-shadow: none; }
+  .btn-ghost { background: #fff; border: 1px solid var(--border); border-radius: 999px;
+    padding: 6px 14px; cursor: pointer; font-size: 12.5px; color: #4d564f;
+    transition: background .15s, border-color .15s; }
+  .btn-ghost:hover { background: #f2f1ed; border-color: #d5dbd6; }
+  .btn-ghost:disabled { opacity: .5; cursor: not-allowed; }
+  .btn-accent { background: transparent; border: 1px solid var(--accent); color: var(--accent);
+    border-radius: 999px; padding: 6px 14px; font-size: 12.5px; cursor: pointer;
+    transition: background .15s, color .15s; }
+  .btn-accent:hover { background: var(--accent); color: #fff; }
+  .btn-accent:disabled { opacity: .5; cursor: not-allowed; }
+  .btn-sm { padding: 5px 13px; font-size: 12.5px; }
+  .btn-primary.btn-sm { font-weight: 600; }
 
   /* 日志 */
   #log-panel { margin: 12px 0 4px; }
@@ -111,6 +121,9 @@
     font-size: 13.5px; color: var(--text); background: #fff; outline: none; font-family: inherit; }
   .pf-input:focus { border-color: var(--accent); }
   textarea.pf-input { min-height: 64px; resize: vertical; }
+  .snapshot-hint { font-size: 12.5px; color: #5c665f; background: #f6f5f1;
+    border: 1px solid var(--border); border-radius: 8px; padding: 9px 12px; margin: -6px 0 16px; }
+  .snapshot-hint.warn { color: #a4442f; background: #fdf3f0; border-color: #f0cfc6; }
 
   /* 平台选项卡 */
   .platform-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 18px;
@@ -121,6 +134,28 @@
   .platform-tab:hover { background: #f2f1ed; }
   .platform-tab.active { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
   .platform-tab .pcount { font-size: 11px; opacity: .75; }
+
+  /* 编辑器配图（文搜图候选 + 选定成图，均本地留存）；图片加载成功才显示 */
+  .ed-image { display: flex; flex-direction: column; align-items: center; gap: 14px; margin: 2px 0 14px; }
+  .ed-image figure { margin: 0; max-width: 460px; width: 100%;
+    border: 1px solid var(--border); border-radius: 14px; padding: 10px; background: #fff;
+    box-shadow: 0 3px 14px rgba(30,40,35,.08); }
+  .ed-cands { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 10px; width: 100%; max-width: 800px; }
+  .cand { border: 1px solid var(--border); border-radius: 10px; padding: 6px; background: #fff;
+    cursor: pointer; display: flex; flex-direction: column; gap: 5px; text-align: left;
+    transition: border-color .15s, box-shadow .15s; }
+  .cand:hover { border-color: var(--accent); box-shadow: 0 2px 8px rgba(30,40,35,.10); }
+  .cand img { width: 100%; height: 108px; object-fit: cover; border-radius: 7px; display: block; }
+  .cand .cand-t { font-size: 11px; color: var(--muted); line-height: 1.4;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .ed-image img { width: 100%; height: auto; display: block; border-radius: 9px; }
+  .ed-image figcaption { display: flex; justify-content: space-between; align-items: center;
+    padding: 8px 4px 2px; font-size: 12px; color: var(--muted); }
+  .ed-image figcaption a { color: var(--accent); text-decoration: none; }
+  .ed-image figcaption a:hover { text-decoration: underline; }
+  .art-thumb { width: 100%; height: 120px; object-fit: cover; border-radius: 8px;
+    border: 1px solid var(--border); }
 
   /* 初稿卡片网格 */
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 18px; }
@@ -150,7 +185,10 @@
   .editor-head { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; }
   .editor-head h2 { font-size: 17px; margin: 0; flex: 1;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #save-state { font-size: 12px; color: var(--accent); margin-left: 8px; }
+  .editor-head { flex-wrap: wrap; }
+  .ed-actions { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+  #save-state { font-size: 12px; color: var(--accent); margin-left: 8px; max-width: 280px; }
+  #save-state.err { color: var(--danger); }
   #md-src { width: 100%; height: calc(100vh - 190px); padding: 18px 22px;
     font-family: Consolas, "JetBrains Mono", monospace; font-size: 13.5px; line-height: 1.7;
     border: 1px solid var(--border); border-radius: var(--radius); resize: none;
@@ -199,6 +237,7 @@
         </div>
         <p class="desc" id="run-desc">执行 Coze 工作流：抓取新闻 → 选取财经热点 → 知识库匹配分析框架 → 生成各话题初稿。</p>
         <div id="params-form" class="params-form" hidden></div>
+        <div id="snapshot-hint" class="snapshot-hint" hidden></div>
         <details id="log-panel" hidden>
           <summary>执行日志</summary>
           <pre id="log"></pre>
@@ -232,11 +271,22 @@
       <div class="editor-head">
         <button id="btn-back" class="btn-ghost">← 返回</button>
         <h2 id="ed-title"></h2>
-        <span id="save-state"></span>
-        <button id="btn-mode" class="btn-ghost btn-sm">预览</button>
-        <button id="btn-save" class="btn-ghost btn-sm">保存</button>
-        <button id="btn-copy" class="btn-ghost btn-sm">复制</button>
-        <button id="btn-download" class="btn-ghost btn-sm">下载</button>
+        <div class="ed-actions">
+          <button id="btn-mode" class="btn-ghost btn-sm">预览</button>
+          <button id="btn-copy" class="btn-ghost btn-sm">复制</button>
+          <button id="btn-download" class="btn-ghost btn-sm">下载</button>
+          <button id="btn-genimg" class="btn-accent btn-sm" hidden>搜索配图</button>
+          <button id="btn-save" class="btn-primary btn-sm">保存</button>
+          <span id="save-state"></span>
+        </div>
+      </div>
+      <div id="ed-image" class="ed-image" hidden>
+        <figure id="ed-figure">
+          <img id="ed-img" alt="">
+          <figcaption><span id="ed-img-hint"></span>
+            <a id="ed-img-open" href="#" target="_blank" rel="noopener">原图 ↗</a></figcaption>
+        </figure>
+        <div id="ed-cands" class="ed-cands" hidden></div>
       </div>
       <textarea id="md-src" spellcheck="false"></textarea>
       <div id="md-preview" hidden></div>
@@ -248,7 +298,7 @@
 const $ = id => document.getElementById(id);
 const state = { runId: null, idx: null, mode: "src", pollTimer: null,
   logLines: [], topic: "", eventOffset: 0,
-  platforms: [], articles: [], platform: null,
+  platforms: [], articles: [], platform: null, assets: [],
   scenario: "finance", scenarios: [] };
 
 /* ---- 视图切换 ---- */
@@ -270,7 +320,7 @@ function currentScenario() {
 function resetRunState() {
   clearInterval(state.pollTimer);
   state.runId = null; state.logLines = []; state.eventOffset = 0;
-  state.platform = null; state.platforms = []; state.articles = [];
+  state.platform = null; state.platforms = []; state.articles = []; state.assets = [];
   $("log").textContent = ""; $("log-panel").hidden = true;
   $("articles-card").hidden = true; $("run-chip").hidden = true;
   $("elapsed").textContent = ""; $("run-hint").textContent = "";
@@ -307,9 +357,10 @@ function renderParamsForm() {
     let input;
     if (f.type === "select") {
       input = document.createElement("select");
-      for (const opt of f.options || []) {
+      for (const raw of f.options || []) {
+        const opt = typeof raw === "string" ? { value: raw, label: raw } : raw;
         const o = document.createElement("option");
-        o.value = opt; o.textContent = opt; input.appendChild(o);
+        o.value = opt.value; o.textContent = opt.label || opt.value; input.appendChild(o);
       }
       if (f.default) input.value = f.default;
     } else if (f.type === "textarea") {
@@ -321,8 +372,35 @@ function renderParamsForm() {
     }
     input.className = "pf-input"; input.dataset.key = f.key;
     if (f.required) input.required = true;
+    if (f.key === "period" || f.key === "provider") {
+      input.addEventListener("change", () => updateSnapshotHint(s));
+    }
     item.appendChild(label); item.appendChild(input); box.appendChild(item);
   }
+  updateSnapshotHint(s);
+}
+
+/* 行情快照提示：让「点按钮之前」就知道用的是哪一天的数据 */
+async function updateSnapshotHint(s) {
+  const box = $("snapshot-hint");
+  if (!box) return;
+  const hasProvider = s && (s.params_schema || []).some(f => f.key === "provider");
+  if (!hasProvider) { box.hidden = true; return; }
+  box.hidden = false; box.className = "snapshot-hint"; box.textContent = "正在检查行情快照…";
+  const sel = document.querySelector('#params-form [data-key="period"]');
+  const period = sel ? sel.value : "close";
+  const pname = period === "noon" ? "午间" : "收盘";
+  try {
+    const d = await (await fetch("/api/snapshots")).json();
+    const hit = (d.snapshots || []).filter(x => x.period === period);
+    if (!hit.length) {
+      box.className = "snapshot-hint warn";
+      box.textContent = `还没有${pname}行情快照。请先在对话里拉取当日行情落盘（python make_snapshot.py），或把「数据源」切到 Mock 演示。`;
+      return;
+    }
+    const latest = hit[0];
+    box.textContent = `将使用最新${pname}快照：${latest.date}（落盘于 ${latest.mtime}）。日期留空时自动取最新一份。`;
+  } catch { box.hidden = true; }
 }
 
 function applyScenario() {
@@ -370,7 +448,7 @@ $("btn-run").onclick = async () => {
     if (!r.ok) { const e = await r.json(); throw new Error(e.detail || r.statusText); }
     const { run_id } = await r.json();
     state.runId = run_id; state.logLines = []; state.eventOffset = 0;
-    state.platform = null; state.platforms = []; state.articles = [];
+    state.platform = null; state.platforms = []; state.articles = []; state.assets = [];
     $("log").textContent = ""; $("log-panel").hidden = false;
     $("articles-card").hidden = true;
     setChip("running");
@@ -433,6 +511,7 @@ async function showArticles() {
   const data = await (await fetch(`/api/runs/${state.runId}/articles`)).json();
   state.platforms = data.platforms || [];
   state.articles = data.articles || [];
+  state.assets = data.assets || [];
   // 拉取每篇正文做预览，缓存到 article.content
   await Promise.all(state.articles.map(async a => {
     try { a.content = (await (await fetch(`/api/runs/${state.runId}/articles/${a.idx}`)).json()).content; }
@@ -472,6 +551,7 @@ function renderArticleGrid() {
     card.className = "art-card";
     card.innerHTML = `
       <span class="tag">${a.topic}</span>
+      ${a.image ? `<img class="art-thumb" loading="lazy" onerror="this.remove()" src="/api/runs/${state.runId}/articles/${a.idx}/image?t=${encodeURIComponent(a.image_at || "")}" alt="">` : ""}
       <div class="art-preview">${preview.replace(/</g, "&lt;")}</div>
       <div class="art-foot">
         <span class="src">${a.platform_name || "初稿"}</span>
@@ -490,6 +570,9 @@ function renderArticleGrid() {
     grid.appendChild(card);
   }
 }
+
+/* 注：旧出图版工作流的 *_url 仍保存在 meta.assets，但不再自动展示——
+   按 BOSS 2026-12-03 要求，图片只能由「生成图片」按钮手动生成后出现。 */
 
 function flashHint(msg) { $("run-hint").textContent = msg; $("run-hint").className = "hint";
   setTimeout(() => { if ($("run-hint").textContent === msg) $("run-hint").textContent = ""; }, 2500); }
@@ -517,7 +600,7 @@ async function loadHistory() {
         renderScenarioTabs(); applyScenario();
       }
       state.runId = m.run_id; state.logLines = []; state.eventOffset = 0;
-      state.platform = null; state.platforms = []; state.articles = [];
+      state.platform = null; state.platforms = []; state.articles = []; state.assets = [];
       switchView("main");
       $("log").textContent = ""; $("log-panel").hidden = false;
       $("articles-card").hidden = true;
@@ -550,11 +633,97 @@ async function openArticle(idx, topic) {
   $("ed-title").textContent = `${idx}. ${state.topic}`;
   $("md-src").value = content;
   $("save-state").textContent = "";
+  const genBtn = $("btn-genimg");
+  genBtn.hidden = false;
+  genBtn.textContent = a.image ? "重新搜索" : "搜索配图";
+  resetEdImage();
+  if (a.image) showFigure(`/api/runs/${state.runId}/articles/${idx}/image?t=${encodeURIComponent(a.image_at || "")}`, "已选定配图 · 本地留存");
+  if (a.candidates && a.candidates.length) renderCandidates(a.candidates);
   switchView("editor");
   setMode("src");
 }
 
 $("btn-mode").onclick = () => setMode(state.mode === "src" ? "preview" : "src");
+
+$("btn-genimg").onclick = async () => {
+  const btn = $("btn-genimg"), st = $("save-state");
+  btn.disabled = true; btn.textContent = "搜索中…";
+  st.className = ""; st.textContent = "文搜图进行中，约 1~2 分钟…";
+  try {
+    const r = await fetch(`/api/runs/${state.runId}/articles/${state.idx}/image`, { method: "POST" });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.detail || ("HTTP " + r.status));
+    const a = state.articles.find(x => x.idx === state.idx);
+    if (a) a.candidates = d.candidates;
+    renderCandidates(d.candidates);
+    btn.textContent = a && a.image ? "重新搜索" : "搜索配图";
+    st.textContent = "候选已就绪，点击图片选定";
+  } catch (e) {
+    btn.textContent = "搜索配图";
+    st.textContent = "搜索失败：" + e.message;
+    st.className = "err";
+  } finally { btn.disabled = false; }
+};
+
+function resetEdImage() {
+  const box = $("ed-image"), img = $("ed-img"), cands = $("ed-cands");
+  box.hidden = true; $("ed-figure").hidden = true;
+  cands.hidden = true; cands.innerHTML = "";
+  img.onload = null; img.onerror = null; img.removeAttribute("src");
+}
+
+function showFigure(u, hint) {
+  const box = $("ed-image"), fig = $("ed-figure"), img = $("ed-img");
+  fig.hidden = true;
+  img.onload = () => { box.hidden = false; fig.hidden = false; };
+  img.onerror = () => { fig.hidden = true; };
+  $("ed-img-open").href = u;
+  $("ed-img-hint").textContent = hint;
+  img.src = u;
+}
+
+function candUrl(c) {
+  return c.url || `/api/runs/${state.runId}/articles/${state.idx}/image/candidate/${c.choice}`;
+}
+
+function renderCandidates(list) {
+  const box = $("ed-cands"); box.innerHTML = "";
+  if (!list || !list.length) { box.hidden = true; return; }
+  box.hidden = false; $("ed-image").hidden = false;
+  for (const c of list) {
+    const el = document.createElement("button");
+    el.className = "cand"; el.type = "button";
+    const im = document.createElement("img");
+    im.src = candUrl(c); im.loading = "lazy"; im.alt = "";
+    im.onerror = () => el.remove();
+    const t = document.createElement("span");
+    t.className = "cand-t"; t.textContent = c.title || ("候选 " + c.choice);
+    el.append(im, t);
+    el.onclick = () => adoptCandidate(c.choice);
+    box.appendChild(el);
+  }
+}
+
+async function adoptCandidate(choice) {
+  const st = $("save-state");
+  st.className = ""; st.textContent = "选定中…";
+  try {
+    const r = await fetch(`/api/runs/${state.runId}/articles/${state.idx}/image/adopt`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ choice }) });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.detail || ("HTTP " + r.status));
+    const a = state.articles.find(x => x.idx === state.idx);
+    if (a) { a.image = d.file; a.image_at = String(Date.now()); }
+    showFigure(d.url + "?t=" + Date.now(), "已选定配图 · 本地留存");
+    $("btn-genimg").textContent = "重新搜索";
+    st.textContent = "配图已选定 ✓";
+    renderArticleGrid();
+  } catch (e) {
+    st.textContent = "选定失败：" + e.message;
+    st.className = "err";
+  }
+}
 
 $("btn-save").onclick = async () => {
   const r = await fetch(`/api/runs/${state.runId}/articles/${state.idx}`, {

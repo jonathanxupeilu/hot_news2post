@@ -6,11 +6,20 @@
   - 平台下篇数可不齐；每篇标题用它自己的标题行，不做跨平台对齐
   - 拒答元素过滤不入库
 
+2026-12-03 增配图数组：工作流输出节点新增 Array<String> 的 `*_url` 键
+  （gzh_url/wb_url/xhs_url，与同名 `*_output` 按平台对应），
+  不当平台、不入库为文章，收进结果 assets=[{key,platform,name,urls}] 供前端展示。
+
+2026-12-03 二次变更：输出节点不再出图，改出 `prompt_gzh/prompt_wb/prompt_xhs`
+  （Array<String>，文生图提示词，与同平台 `*_output` 逐篇对齐）。
+  长度与该平台过滤后篇数一致时按位次挂到文章 `prompt` 字段；不一致（拒答错位）整平台不挂，宁缺勿错配。
+  生图动作在工作台前端「生成图片」按钮触发（image_gen.py），不在工作流里。
+
 旧协议（兼容回退）：单数组 {"output":[...]} 或裸数组，每元素一篇初稿。
 
 返回结构：
-  {"ok", "platforms":[{key,name,count,skipped}], "articles":[{idx,platform,platform_name,topic,draft}],
-   "raw", "error", "skipped", "normalized"}
+  {"ok", "platforms":[{key,name,count,skipped}], "articles":[{idx,platform,platform_name,topic,draft,prompt?}],
+   "assets":[{key,platform,name,urls}], "raw", "error", "skipped", "normalized"}
   articles 的 idx 是跨平台全局序号，store 据此落盘 articles/{idx:02d}.md。
 """
 import json
@@ -48,6 +57,7 @@ _BACKTICK_RE = re.compile(r"`([^`]{6,120})`")
 # 真实踩坑——「# 800-1200万…投资：板块核心逻辑」整行含「核心逻辑」，一刀切会把它当结构说明，
 # 导致微博标题被冒号截成「板块核心逻辑」、小红书标题被跳过。英文元词保持命中即判定（原行为）。
 _STRUCT_META_CN = ("长文", "文案", "适配", "改写", "版本", "标题", "结构", "说明", "提示词",
+                   "公众号文章",
                    "图文", "竖版", "全文", "热点引入", "核心逻辑", "观点总结", "正文", "结语",
                    "开头", "结尾", "正文结构")
 _STRUCT_META_EN = ("titles", "article", "introduction", "logic", "takeaway", "chain",
@@ -99,8 +109,40 @@ def parse_output(raw: str) -> dict:
 
 
 def _empty(raw, error):
-    return {"ok": False, "platforms": [], "articles": [], "raw": raw,
+    return {"ok": False, "platforms": [], "articles": [], "assets": [], "raw": raw,
             "error": error, "skipped": 0, "normalized": 0}
+
+
+_URL_SUFFIX = "_url"
+_PROMPT_PREFIX = "prompt_"
+
+
+def _collect_prompts(data: dict) -> dict:
+    """`prompt_gzh` -> {"gzh_output": [str,...]}；非字符串元素直接丢弃（长度随即不齐）。"""
+    out: dict[str, list[str]] = {}
+    for key, value in data.items():
+        if not key.startswith(_PROMPT_PREFIX) or not isinstance(value, list):
+            continue
+        pk = key[len(_PROMPT_PREFIX):] + "_output"
+        out[pk] = [u.strip() for u in value if isinstance(u, str) and u.strip()]
+    return out
+
+
+def _collect_asset(key: str, value) -> dict | None:
+    """把 `*_url` 键收成配图资产；数组元素兼容纯字符串或 {"url":...} 对象。"""
+    arr = value if isinstance(value, list) else ([value] if value else [])
+    urls = []
+    for u in arr:
+        if isinstance(u, dict):
+            u = u.get("url") or u.get("image_url") or u.get("content") or ""
+        if isinstance(u, str) and u.strip():
+            urls.append(u.strip())
+    if not urls:
+        return None
+    base = key[:-len(_URL_SUFFIX)]
+    plat = base + "_output"
+    name = (PLATFORM_NAMES.get(plat) or base.upper()) + "配图"
+    return {"key": key, "platform": plat, "name": name, "urls": urls}
 
 
 def _coerce_platform_values(data: dict) -> dict:
@@ -188,9 +230,17 @@ def _unwrap_platform_value(s: str, key: str):
 
 
 def _parse_multi(data: dict, raw: str) -> dict:
-    platforms, flat = [], []
+    platforms, flat, assets = [], [], []
+    prompt_map = _collect_prompts(data)
     total_skipped = total_norm = global_idx = 0
     for key, arr in data.items():
+        if key.endswith(_URL_SUFFIX):
+            asset = _collect_asset(key, arr)
+            if asset:
+                assets.append(asset)
+            continue
+        if key.startswith(_PROMPT_PREFIX):
+            continue
         if not isinstance(arr, list):
             continue
         name = PLATFORM_NAMES.get(key, key.replace("_output", "").upper())
@@ -210,12 +260,17 @@ def _parse_multi(data: dict, raw: str) -> dict:
                    "topic": topic, "draft": draft}
             plat_articles.append(art)
             flat.append(art)
+        # 文生图提示词逐篇对齐：与过滤后篇数不一致（拒答错位）则整平台不挂，宁缺勿错配
+        prompts = prompt_map.get(key) or []
+        if prompts and len(prompts) == len(plat_articles):
+            for art, pr in zip(plat_articles, prompts):
+                art["prompt"] = pr
         platforms.append({"key": key, "name": name,
                           "count": len(plat_articles), "skipped": plat_skipped})
     if not platforms:
         return _empty(raw, "平台对象里没有有效数组")
-    return {"ok": True, "platforms": platforms, "articles": flat, "raw": raw,
-            "error": None, "skipped": total_skipped, "normalized": total_norm}
+    return {"ok": True, "platforms": platforms, "articles": flat, "assets": assets,
+            "raw": raw, "error": None, "skipped": total_skipped, "normalized": total_norm}
 
 
 def _parse_legacy(items: list, raw: str) -> dict:
@@ -233,7 +288,7 @@ def _parse_legacy(items: list, raw: str) -> dict:
                      "platform_name": "初稿", "topic": topic, "draft": draft})
     return {"ok": True,
             "platforms": [{"key": "legacy", "name": "初稿", "count": len(flat), "skipped": skipped}],
-            "articles": flat, "raw": raw, "error": None,
+            "articles": flat, "assets": [], "raw": raw, "error": None,
             "skipped": skipped, "normalized": normalized}
 
 
@@ -272,6 +327,11 @@ def _is_tag_line(text: str) -> bool:
     """
     tokens = text.split()
     if len(tokens) < 2:
+        return False
+    # 任一 token 过长（>30 字）说明正文和话题标签被空格粘成了一段：
+    # 微博把 300 字 hook 和末尾「#标签1# #标签2#」写在同一行时会命中，
+    # 此时第一个 token 虽以正文开头却含 #，旧逻辑把它算进 tags 而误判为纯标签行。
+    if any(len(t) > 30 for t in tokens):
         return False
     tags = [t for t in tokens if t.startswith("#")]
     return len(tags) >= 2 and len(tokens) - len(tags) <= 1
@@ -389,6 +449,10 @@ def _title_of(s: str, index: int) -> str:
                     sm = re.match(r"^#([^#]+)#$", n)
                     if sm and len(sm.group(1).strip()) > 3:
                         return sm.group(1).strip()[:90]
+                    # 话题标签行先排除：结构说明后紧跟「#标签1 #标签2」时，
+                    # 下面的 markdown 正则会把 # 当标题符、把标签串当标题（BC-005）
+                    if _is_tag_line(n):
+                        continue
                     # markdown 标题行：去 # 后若是结构说明则跳过，否则就是真标题
                     mh = re.match(r"^#{1,6}\s*(.+)$", n)
                     if mh:

@@ -5,11 +5,14 @@ import time
 from pathlib import Path
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Response
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
+import image_gen
+import image_search
 from coze_client import CozeError, run_workflow_stream
+from market_data import list_snapshots
 from parser import parse_output
 from scenarios import (DEFAULT_SCENARIO, get_scenario, is_configured,
                        public_scenarios, validate_params, wf_id_for)
@@ -36,6 +39,118 @@ class ArticleBody(BaseModel):
     content: str
 
 
+class ImageReq(BaseModel):
+    prompt: str | None = None  # 仅 /image/generate（AI 文生图备用通道）用
+    size: str | None = None
+
+
+class AdoptReq(BaseModel):
+    choice: int
+
+
+def _article_entry(meta: dict, idx: int) -> dict:
+    entry = next((a for a in meta.get("articles", []) if a.get("idx") == idx), None)
+    if entry is None:
+        raise HTTPException(404, f"文章不存在: idx={idx}")
+    return entry
+
+
+@app.post("/api/runs/{run_id}/articles/{idx}/image")
+def search_article_image(run_id: str, idx: int):
+    """文搜图：按文章主题搜互联网真实配图，代理下载前 6 张存为候选（约 1~2 分钟）。"""
+    meta = store.get_meta(run_id)
+    if meta is None:
+        raise HTTPException(404, f"运行不存在: {run_id}")
+    entry = _article_entry(meta, idx)
+    if not image_search.configured():
+        raise HTTPException(400, "未配置文搜图 key：.env 的 IMAGE_API_KEY 需填 sk-sp- 开头的 Token Plan 专属 key")
+    try:
+        imgs = image_search.search_images(entry.get("topic", ""))
+    except image_search.ImageSearchError as e:
+        raise HTTPException(502, str(e))
+    saved = []
+    for i, im in enumerate(imgs, 1):
+        try:
+            data, ext = image_search.download(im["url"])
+            saved.append((i, str(im.get("title") or "")[:120], data, ext))
+        except image_search.ImageSearchError:
+            continue  # 防盗链失败的候选直接跳过，用户看剩下的
+    if not saved:
+        raise HTTPException(502, "候选图全部下载失败（媒体外链防盗链/过期），请重试")
+    store.save_candidates(run_id, idx, saved)
+    return {"ok": True,
+            "candidates": [{"choice": c, "title": t,
+                            "url": f"/api/runs/{run_id}/articles/{idx}/image/candidate/{c}"}
+                           for c, t, _, _ in saved],
+            "note": "来源为互联网图片，发布前请自行确认版权"}
+
+
+@app.get("/api/runs/{run_id}/articles/{idx}/image/candidate/{choice}")
+def get_candidate_image(run_id: str, idx: int, choice: int):
+    try:
+        c = store.read_candidate(run_id, idx, choice)
+    except FileNotFoundError as e:
+        raise HTTPException(404, str(e))
+    mt = {"jpg": "image/jpeg", "jpeg": "image/jpeg", "png": "image/png",
+          "webp": "image/webp", "gif": "image/gif", "bmp": "image/bmp"}
+    return Response(content=c["data"],
+                    media_type=mt.get(c["file"].rsplit(".", 1)[-1], "application/octet-stream"))
+
+
+@app.post("/api/runs/{run_id}/articles/{idx}/image/adopt")
+def adopt_candidate(run_id: str, idx: int, body: AdoptReq):
+    """选定某张候选为文章正式配图（复制到 images/NN.<ext>）。"""
+    meta = store.get_meta(run_id)
+    if meta is None:
+        raise HTTPException(404, f"运行不存在: {run_id}")
+    _article_entry(meta, idx)
+    try:
+        rel = store.adopt_candidate(run_id, idx, body.choice)
+    except FileNotFoundError as e:
+        raise HTTPException(404, str(e))
+    return {"ok": True, "file": rel, "url": f"/api/runs/{run_id}/articles/{idx}/image"}
+
+
+@app.post("/api/runs/{run_id}/articles/{idx}/image/generate")
+def gen_article_image(run_id: str, idx: int, body: ImageReq = ImageReq()):
+    """备用通道：AI 文生图（按量 key + prompt_*），欠费封禁时不可用。"""
+    meta = store.get_meta(run_id)
+    if meta is None:
+        raise HTTPException(404, f"运行不存在: {run_id}")
+    entry = _article_entry(meta, idx)
+    prompt = (body.prompt or entry.get("prompt") or "").strip()
+    if not prompt:
+        raise HTTPException(400, "该篇没有文生图提示词（旧 run 或工作流未输出 prompt_*）")
+    if not image_gen.configured():
+        raise HTTPException(400, "未配置 IMAGE_API_KEY/JUDGE_API_KEY，无法文生图")
+    try:
+        data = image_gen.generate_image(prompt, size=body.size)
+    except image_gen.ImageGenError as e:
+        raise HTTPException(502, str(e))
+    rel = store.save_image(run_id, idx, data, "png")
+    return {"ok": True, "file": rel, "prompt_used": prompt,
+            "url": f"/api/runs/{run_id}/articles/{idx}/image"}
+
+
+@app.get("/api/runs/{run_id}/articles/{idx}/image")
+def get_article_image(run_id: str, idx: int):
+    try:
+        data = store.read_image(run_id, idx)
+    except FileNotFoundError:
+        raise HTTPException(404, f"成图不存在: idx={idx}")
+    if data[:2] == b"\xff\xd8":
+        mt = "image/jpeg"
+    elif data[:4] == b"\x89PNG":
+        mt = "image/png"
+    elif data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        mt = "image/webp"
+    elif data[:3] == b"GIF":
+        mt = "image/gif"
+    else:
+        mt = "application/octet-stream"
+    return Response(content=data, media_type=mt)
+
+
 @app.get("/")
 def index():
     return FileResponse(BASE / "static" / "index.html")
@@ -47,6 +162,12 @@ def config():
     # configured 保留给旧前端：任一场景可用即为已就绪；新前端按场景读各自 configured
     return {"configured": any(s["configured"] for s in scenarios),
             "scenarios": scenarios}
+
+
+@app.get("/api/snapshots")
+def api_snapshots(period: str | None = None):
+    """已落盘的真实行情快照清单（前端用它提示「这次用的是哪一天的数据」）。"""
+    return {"snapshots": list_snapshots(period)}
 
 
 @app.post("/api/runs")
@@ -201,7 +322,8 @@ def list_articles(run_id: str):
                                 "count": 0, "skipped": 0}
             grouped[key]["count"] += 1
         platforms = [grouped[k] for k in order]
-    return {"platforms": platforms, "articles": articles}
+    return {"platforms": platforms, "articles": articles,
+            "assets": meta.get("assets", [])}
 
 
 @app.get("/api/runs/{run_id}/articles/{idx}")
