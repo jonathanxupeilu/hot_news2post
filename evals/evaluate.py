@@ -71,6 +71,15 @@ def check_case(case: dict, result: dict) -> list[tuple[str, str]]:
         keys = [p["key"] for p in result["platforms"]]
         if keys != exp["platform_keys"]:
             add("L1", f"平台 key 期望 {exp['platform_keys']} 实际 {keys}")
+    if "assets" in exp:
+        got = [{"key": a["key"], "platform": a["platform"], "urls": a["urls"]}
+               for a in result.get("assets", [])]
+        if got != exp["assets"]:
+            add("L1", f"assets 期望 {exp['assets']!r} 实际 {got!r}")
+    if "article_prompts" in exp:
+        got = [a.get("prompt") for a in result["articles"]]
+        if got != exp["article_prompts"]:
+            add("L1", f"article prompts 期望 {exp['article_prompts']!r} 实际 {got!r}")
 
     for pe in exp.get("platforms", []):
         i = pe["index"]
