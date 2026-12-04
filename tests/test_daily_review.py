@@ -79,6 +79,26 @@ def test_local_run_blank_date_resolves_to_today(monkeypatch, tmp_path):
     assert main._runs[run_id]["status"] == "done"
 
 
+def test_delete_run_and_guards(monkeypatch, tmp_path):
+    """删除生成记录：正常删 / 重复删 404 / 运行中 409 / 非法 id 400。"""
+    monkeypatch.setattr(main, "store", RunStore(tmp_path / "runs"))
+    monkeypatch.setattr(main, "_runs", {})
+    client = TestClient(main.app)
+
+    rid = main.store.create_run("daily_review")
+    main.store.set_status(rid, "done")
+    assert client.delete(f"/api/runs/{rid}").status_code == 200
+    assert not (tmp_path / "runs" / rid).exists()
+    assert client.delete(f"/api/runs/{rid}").status_code == 404
+
+    rid2 = main.store.create_run("daily_review")
+    main.store.set_status(rid2, "running")
+    assert client.delete(f"/api/runs/{rid2}").status_code == 409
+    assert (tmp_path / "runs" / rid2).exists()
+
+    assert client.delete("/api/runs/..%5Cevil").status_code in (400, 404)
+
+
 def test_api_holdings_prefills_from_mirror():
     """「我的持仓」表单默认值来源：/api/holdings 返回持仓镜像文本。"""
     resp = TestClient(main.app).get("/api/holdings")

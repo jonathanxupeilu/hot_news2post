@@ -1,5 +1,6 @@
 """运行记录与文章草稿的本地存储。"""
 import json
+import shutil
 import time
 from pathlib import Path
 
@@ -12,6 +13,14 @@ class RunStore:
     # ---- meta ----
     def _meta_path(self, run_id: str) -> Path:
         return self.base / run_id / "meta.json"
+
+    def delete_run(self, run_id: str) -> bool:
+        """整目录删除一次 run（草稿、事件、配图一起走）。目录不存在返回 False。"""
+        d = self.base / run_id
+        if not d.is_dir():
+            return False
+        shutil.rmtree(d)
+        return True
 
     def _write_meta(self, run_id: str, meta: dict) -> None:
         p = self._meta_path(run_id)

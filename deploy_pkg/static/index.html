@@ -2,7 +2,7 @@
 <html lang="zh">
 <head>
 <meta charset="utf-8">
-<title>财经文章工作台</title>
+<title>全域自媒体IP内容操作台</title>
 <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
 <style>
   :root {
@@ -32,7 +32,7 @@
   .logo-icon { width: 34px; height: 34px; border-radius: 9px; background: #b9e48b;
     color: #1b2420; font-weight: 700; font-size: 17px; display: flex;
     align-items: center; justify-content: center; }
-  .logo-name { color: #f2f5f1; font-size: 14px; font-weight: 600; }
+  .logo-name { color: #f2f5f1; font-size: 13.5px; font-weight: 600; line-height: 1.35; }
   .logo-sub { font-size: 11px; color: var(--sidebar-text); margin-top: 2px; }
   .nav-item { display: flex; align-items: center; gap: 10px; padding: 10px 12px;
     border-radius: 9px; cursor: pointer; font-size: 13.5px; margin-bottom: 4px;
@@ -175,7 +175,12 @@
 
   /* 记录卡片 */
   .run-card { border: 1px solid var(--border); border-radius: 12px; padding: 16px 20px;
-    cursor: pointer; background: #fff; transition: box-shadow .15s; }
+    cursor: pointer; background: #fff; transition: box-shadow .15s; position: relative; }
+  .run-del { position: absolute; top: 12px; right: 14px; border: 1px solid var(--border);
+    background: #fff; color: #8b958d; border-radius: 8px; padding: 3px 10px;
+    font-size: 12px; cursor: pointer; opacity: 0; transition: opacity .15s; }
+  .run-card:hover .run-del { opacity: 1; }
+  .run-del:hover { color: #a4442f; border-color: #f0cfc6; background: #fdf3f0; }
   .run-card:hover { box-shadow: 0 3px 12px rgba(30,40,35,.08); }
   .run-card .rid { font-weight: 600; font-size: 13.5px; }
   .run-card .meta { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
@@ -206,10 +211,10 @@
 <div class="app">
   <aside class="sidebar">
     <div class="logo">
-      <div class="logo-icon">财</div>
+      <div class="logo-icon">域</div>
       <div>
-        <div class="logo-name">财经文章工作台</div>
-        <div class="logo-sub">AI 智能工作台</div>
+        <div class="logo-name">全域自媒体<br>IP内容操作台</div>
+        <div class="logo-sub">不同维度的内容生产</div>
       </div>
     </div>
     <nav>
@@ -602,6 +607,19 @@ function flashHint(msg) { $("run-hint").textContent = msg; $("run-hint").classNa
   setTimeout(() => { if ($("run-hint").textContent === msg) $("run-hint").textContent = ""; }, 2500); }
 
 /* ---- 历史记录 ---- */
+async function removeRun(m) {
+  const n = (m.articles || []).length;
+  if (!confirm(`删除记录 ${m.run_id}？` + (n ? `\n含 ${n} 篇初稿及配图文件，` : "") + "不可恢复。")) return;
+  const r = await fetch(`/api/runs/${m.run_id}`, { method: "DELETE" });
+  if (!r.ok) {
+    const e = await r.json().catch(() => ({}));
+    alert(e.detail || "删除失败");
+    return;
+  }
+  if (state.runId === m.run_id) { resetRunState(); }
+  loadHistory();
+}
+
 async function loadHistory() {
   const runs = await (await fetch("/api/runs")).json();
   $("history-empty").hidden = runs.length > 0;
@@ -611,6 +629,7 @@ async function loadHistory() {
     card.className = "run-card";
     const sname = (state.scenarios.find(s => s.key === m.scenario) || {}).name;
     card.innerHTML = `
+      <button class="run-del" title="删除这条记录及其全部草稿与配图">✕ 删除</button>
       <div class="rid">${m.run_id}</div>
       <div class="meta">
         <span class="chip ${m.status}">${{ running: "运行中", done: "已完成", error: "失败", created: "排队" }[m.status] || m.status}</span>
@@ -618,6 +637,7 @@ async function loadHistory() {
         <span class="muted">${(m.articles || []).length} 篇初稿</span>
         <span class="muted">${m.created_at || ""}</span>
       </div>`;
+    card.querySelector(".run-del").onclick = (e) => { e.stopPropagation(); removeRun(m); };
     card.onclick = () => {
       if (m.scenario && state.scenarios.some(s => s.key === m.scenario)) {
         state.scenario = m.scenario;

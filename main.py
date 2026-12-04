@@ -309,6 +309,24 @@ def run_meta(run_id: str):
     return meta
 
 
+@app.delete("/api/runs/{run_id}")
+def delete_run(run_id: str):
+    """删除一条生成记录（含草稿/事件/配图目录）。运行中的不许删。"""
+    if not run_id or any(c in run_id for c in ("/", "\\", "..")):
+        raise HTTPException(400, "非法的 run_id")
+    meta = store.get_meta(run_id)
+    if not meta:
+        raise HTTPException(404, "记录不存在")
+    with _lock:
+        live = _runs.get(run_id)
+        status = live["status"] if live else meta.get("status")
+        if status == "running":
+            raise HTTPException(409, "正在生成中，等完成或失败后再删除")
+        _runs.pop(run_id, None)
+    store.delete_run(run_id)
+    return {"ok": True, "run_id": run_id}
+
+
 @app.get("/api/runs/{run_id}/events")
 def run_events(run_id: str, offset: int = 0):
     with _lock:
