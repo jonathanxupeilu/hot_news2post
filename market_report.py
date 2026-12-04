@@ -118,6 +118,7 @@ def generate(date: str, period: str, holdings: str, provider: str = "mock") -> s
 def mock_generate(date: str, period: str, holdings: str) -> str:
     """Mock 生成：不调 LLM，产出合协议的 raw，用于第一轮测试。"""
     snapshot = get_snapshot(date, period, "mock")
+    date = snapshot["date"]  # 标题日期与快照一致，防调用方传 None 时写出「# None 实盘盘点」
     trend = snapshot["all_a_trend"]
     if not holdings.strip():
         holdings = format_for_prompt(load_holdings()).splitlines()[0]

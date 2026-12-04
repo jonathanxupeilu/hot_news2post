@@ -2,6 +2,7 @@
 import os
 import threading
 import time
+from datetime import datetime
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -213,11 +214,14 @@ def _execute_local(run_id: str, parameters: dict) -> None:
         store.append_event(run_id, ev)
 
     try:
-        date = (parameters.get("date") or "").strip() or None
+        # 表单承诺「留空为今天」：留空必须按今天解析。
+        # 绝不能把 None 传给 file provider——那会静默回退到磁盘上最新（可能很旧）的快照，
+        # 产出开头日期与发文日不符的稿子。缺今天快照就让 load_snapshot 报人话错误。
+        date = (parameters.get("date") or "").strip() or datetime.now().strftime("%Y-%m-%d")
         period = (parameters.get("period") or "close").strip()
         holdings = (parameters.get("holdings") or "").strip()
-        provider = (parameters.get("provider") or "mock").strip()
-        push({"type": "message", "node_title": "取数", "content": f"provider={provider} period={period}"})
+        provider = (parameters.get("provider") or "file").strip()
+        push({"type": "message", "node_title": "取数", "content": f"date={date} provider={provider} period={period}"})
         if provider == "mock":
             final_raw = mock_generate(date, period, holdings)
         else:

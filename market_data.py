@@ -156,16 +156,16 @@ def load_snapshot(date: str | None = None, period: str = "close") -> dict:
         if not p.exists():
             raise FileNotFoundError(
                 f"没有 {date} 的{'午间' if period == 'noon' else '收盘'}快照。"
-                f"请先在对话里拉取当日行情生成快照（python make_snapshot.py），"
-                f"或把「数据源」切到 Mock 演示。")
+                f"请先在对话里让 Claude 拉取当日行情落盘（python make_snapshot.py），"
+                f"再点生成。")
     else:
         cands = sorted(SNAPSHOT_DIR.glob(f"*_{period}.json"), reverse=True) \
             if SNAPSHOT_DIR.exists() else []
         if not cands:
             raise FileNotFoundError(
                 f"data/snapshots 下还没有任何{'午间' if period == 'noon' else '收盘'}快照。"
-                f"请先在对话里拉取行情生成快照（python make_snapshot.py），"
-                f"或把「数据源」切到 Mock 演示。")
+                f"请先在对话里让 Claude 拉取行情落盘（python make_snapshot.py），"
+                f"再点生成。")
         p = cands[0]
 
     data = json.loads(p.read_text(encoding="utf-8"))

@@ -27,9 +27,15 @@ SYSTEM_PROMPT = """你是财经自媒体作者，写「每日实盘盘点」文�
    归因到业绩超预期或政策支持，基于给定消息面，不要编造未给出的数据。
 4. 持仓表现：相对大盘的超额/落后，重仓方向与当天大新闻的关联。
 
-硬约束：只用给定数据，缺数据就写「数据未提供」，禁止编造精确数字或文件名。
-每个平台数组只放 1 个元素，元素是一整段 markdown（含标题+正文）。
-只输出 JSON 对象，不要代码块、不要解释。"""
+硬约束（违反即为错误稿件）：
+- 只用给定数据，缺数据就写「数据未提供」，禁止编造精确数字、文件名、研报观点。
+- 说「最近一段时间」必须引用给出的「5日/20日」涨幅数字。数字为正就是涨，为正时
+  禁止写成「累计下跌」「动能衰竭」；当日跌但5日/20日仍为正，要写成「高位回调」。
+- 个股涨跌若消息面没有对应利空/利好，只可写「未见明确消息面驱动，跟随板块资金流动」，
+  禁止编造监管、业绩、政策等具体原因。
+- 持仓是静态快照：可以写判断与计划，禁止虚构「今天买了/卖了/调仓」等实际交易动作。
+- 每个平台数组只放 1 个元素，元素是一整段 markdown（含标题+正文）。
+- 只输出 JSON 对象，不要代码块、不要解释。"""
 
 
 def llm_config() -> dict:
@@ -55,7 +61,8 @@ def build_user_prompt(snapshot: dict, holdings: str) -> str:
         '{"gzh_output":["# 标题\\n\\n正文 markdown"],'
         '"wb_output":["微博正文"],'
         '"xhs_output":["小红书正文"]}\n'
-        "五个分析点用markdown小标题组织，平台风格各自适配。"
+        "四个分析点用 markdown 小标题组织，平台风格各自适配。\n"
+        "第二步判断「最近一段时间」之前，先把各指数的当日 / 5日 / 20日 涨幅逐个列出来，再下结论。"
     )
 
 
@@ -111,6 +118,7 @@ def generate(date: str, period: str, holdings: str, provider: str = "mock") -> s
 def mock_generate(date: str, period: str, holdings: str) -> str:
     """Mock 生成：不调 LLM，产出合协议的 raw，用于第一轮测试。"""
     snapshot = get_snapshot(date, period, "mock")
+    date = snapshot["date"]  # 标题日期与快照一致，防调用方传 None 时写出「# None 实盘盘点」
     trend = snapshot["all_a_trend"]
     if not holdings.strip():
         holdings = format_for_prompt(load_holdings()).splitlines()[0]
