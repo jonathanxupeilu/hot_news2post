@@ -378,6 +378,23 @@ function renderParamsForm() {
     item.appendChild(label); item.appendChild(input); box.appendChild(item);
   }
   updateSnapshotHint(s);
+  prefillHoldings();
+}
+
+/* 「我的持仓」默认预填：腾讯文档《投资组合追踪器》的本地镜像（/api/holdings）。
+   留空时后端本来也会自动带上，预填是为了所见即所得——发出去的就是看得见的。 */
+async function prefillHoldings() {
+  const el = document.querySelector('#params-form [data-key="holdings"]');
+  if (!el || el.value.trim()) return;
+  try {
+    const h = await (await fetch("/api/holdings")).json();
+    if (!h.has_data) return;
+    el.value = h.text;
+    const note = document.createElement("div");
+    note.className = "snapshot-hint"; note.style.gridColumn = "1 / -1";
+    note.textContent = `持仓已预填：${h.source || "投资组合追踪器"}（截至 ${h.as_of}）。留空也会自动带上；持仓有变动先在对话里说「更新持仓」再刷新。`;
+    el.closest(".pf-item").after(note);
+  } catch { /* 镜像接口不可用时保持原样，后端兜底逻辑不变 */ }
 }
 
 /* 行情快照提示：让「点按钮之前」就知道用的是哪一天的数据 */

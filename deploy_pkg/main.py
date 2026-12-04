@@ -13,6 +13,7 @@ from pydantic import BaseModel
 import image_gen
 import image_search
 from coze_client import CozeError, run_workflow_stream
+from holdings import format_for_prompt, load_holdings
 from market_data import list_snapshots
 from parser import parse_output
 from scenarios import (DEFAULT_SCENARIO, get_scenario, is_configured,
@@ -169,6 +170,17 @@ def config():
 def api_snapshots(period: str | None = None):
     """已落盘的真实行情快照清单（前端用它提示「这次用的是哪一天的数据」）。"""
     return {"snapshots": list_snapshots(period)}
+
+
+@app.get("/api/holdings")
+def api_holdings():
+    """持仓镜像（腾讯文档《投资组合追踪器》的本地快照）：
+    前端用它把「我的持仓」默认预填进表单——所见即所发。"""
+    data = load_holdings()
+    if not data:
+        return {"has_data": False, "as_of": "", "source": "", "text": ""}
+    return {"has_data": True, "as_of": data.get("as_of", ""),
+            "source": data.get("source", ""), "text": format_for_prompt(data)}
 
 
 @app.post("/api/runs")

@@ -79,6 +79,15 @@ def test_local_run_blank_date_resolves_to_today(monkeypatch, tmp_path):
     assert main._runs[run_id]["status"] == "done"
 
 
+def test_api_holdings_prefills_from_mirror():
+    """「我的持仓」表单默认值来源：/api/holdings 返回持仓镜像文本。"""
+    resp = TestClient(main.app).get("/api/holdings")
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["has_data"] is True, "data/holdings.json 缺失，先跑 export_holdings.py"
+    assert body["as_of"] and "持仓快照" in body["text"]
+
+
 def test_mock_generate_blank_date_title_not_none():
     """date=None 时标题用快照日期，不能出现「# None 实盘盘点」。"""
     from datetime import datetime

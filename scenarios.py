@@ -58,7 +58,7 @@ SCENARIOS = {
             {"key": "period", "label": "时段", "type": "select",
              "options": ["close", "noon"], "default": "close", "required": True},
             {"key": "holdings", "label": "我的持仓", "type": "textarea",
-             "placeholder": "如：科创50ETF 40%、红利ETF 20%、半导体个股 40%", "required": False},
+             "placeholder": "已默认填入持仓镜像，可直接修改；留空则后端自动带上", "required": False},
             # 「数据源」不入表单：发文永远用真实快照；mock 是测试通道，
             # 回归用例经 API 显式传 provider=mock 即可，不给用户在界面上选假数据的机会。
         ],
