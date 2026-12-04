@@ -37,9 +37,12 @@ def test_daily_review_scenario_registered():
     cfg = get_scenario("daily_review")
     assert cfg["runner"] == "local"
     keys = [f["key"] for f in cfg["params_schema"]]
-    assert keys == ["date", "period", "holdings", "provider"]
+    # 「数据源」不上表单（发文永远用真实快照，mock 仅经 API 参数留给测试）
+    assert keys == ["date", "period", "holdings"]
+    assert validate_params("daily_review", {"period": "close"}) is None
+    assert "时段" in validate_params("daily_review", {"period": "bad"})
+    # 表单外多传 provider 不报错（回归用例仍可用 mock）
     assert validate_params("daily_review", {"period": "close", "provider": "mock"}) is None
-    assert "时段" in validate_params("daily_review", {"period": "bad", "provider": "mock"})
 
 
 def test_mock_generate_conforms_to_platform_protocol():
@@ -51,6 +54,39 @@ def test_mock_generate_conforms_to_platform_protocol():
     assert parsed["ok"] is True
     assert len(parsed["articles"]) == 3
     assert all(not a["topic"].startswith("话题") for a in parsed["articles"])
+
+
+def test_local_run_blank_date_resolves_to_today(monkeypatch, tmp_path):
+    """表单承诺「日期留空为今天」：local 执行链必须把空日期解析成今天，
+    绝不能传 None 让 file provider 静默回退到磁盘上最新（可能很旧）的快照。"""
+    from datetime import datetime
+
+    import market_report
+
+    captured = {}
+
+    def fake_generate(date, period, holdings, provider):
+        captured["date"] = date
+        return json.dumps({"gzh_output": ["# t"], "wb_output": ["w"], "xhs_output": ["x"]})
+
+    monkeypatch.setattr(market_report, "generate", fake_generate)
+    monkeypatch.setattr(main, "store", RunStore(tmp_path / "runs"))
+    run_id = main.store.create_run("daily_review")
+    main._runs[run_id] = {"events": [], "status": "running", "started": 0.0}
+    main._execute_local(run_id, {"date": "  ", "period": "close",
+                                 "holdings": "", "provider": "file"})
+    assert captured["date"] == datetime.now().strftime("%Y-%m-%d")
+    assert main._runs[run_id]["status"] == "done"
+
+
+def test_mock_generate_blank_date_title_not_none():
+    """date=None 时标题用快照日期，不能出现「# None 实盘盘点」。"""
+    from datetime import datetime
+
+    raw = mock_generate(None, "close", "科创50ETF 40%")
+    today = datetime.now().strftime("%Y-%m-%d")
+    assert "None 实盘盘点" not in raw
+    assert today in raw
 
 
 def test_daily_review_run_end_to_end(monkeypatch, tmp_path):

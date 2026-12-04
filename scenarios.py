@@ -50,7 +50,7 @@ SCENARIOS = {
         "runner": "local",
         "wf_id_env": "",
         "hero": "复盘今日全A走势、风格与行业，<br>对照持仓生成一篇能发的实盘盘点。",
-        "desc": "本地取数（Mock/真实数据源）→ 走势判断 → 风格与行业归因 → 持仓对比 → 生成各平台初稿。",
+        "desc": "读取当日行情快照 → 走势判断 → 风格与行业归因 → 持仓对比 → 生成各平台初稿。",
         "run_label": "＋ 生成实盘盘点",
         "params_schema": [
             {"key": "date", "label": "日期", "type": "text",
@@ -59,10 +59,8 @@ SCENARIOS = {
              "options": ["close", "noon"], "default": "close", "required": True},
             {"key": "holdings", "label": "我的持仓", "type": "textarea",
              "placeholder": "如：科创50ETF 40%、红利ETF 20%、半导体个股 40%", "required": False},
-            {"key": "provider", "label": "数据源", "type": "select",
-             "options": [{"value": "file", "label": "真实行情快照"},
-                         {"value": "mock", "label": "Mock 演示数据"}],
-             "default": "file", "required": True},
+            # 「数据源」不入表单：发文永远用真实快照；mock 是测试通道，
+            # 回归用例经 API 显式传 provider=mock 即可，不给用户在界面上选假数据的机会。
         ],
     },
 }

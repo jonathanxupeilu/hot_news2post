@@ -372,7 +372,7 @@ function renderParamsForm() {
     }
     input.className = "pf-input"; input.dataset.key = f.key;
     if (f.required) input.required = true;
-    if (f.key === "period" || f.key === "provider") {
+    if (f.key === "period") {
       input.addEventListener("change", () => updateSnapshotHint(s));
     }
     item.appendChild(label); item.appendChild(input); box.appendChild(item);
@@ -384,22 +384,29 @@ function renderParamsForm() {
 async function updateSnapshotHint(s) {
   const box = $("snapshot-hint");
   if (!box) return;
-  const hasProvider = s && (s.params_schema || []).some(f => f.key === "provider");
-  if (!hasProvider) { box.hidden = true; return; }
+  const isReview = s && (s.params_schema || []).some(f => f.key === "period");
+  if (!isReview) { box.hidden = true; return; }
   box.hidden = false; box.className = "snapshot-hint"; box.textContent = "正在检查行情快照…";
   const sel = document.querySelector('#params-form [data-key="period"]');
   const period = sel ? sel.value : "close";
   const pname = period === "noon" ? "午间" : "收盘";
+  const now = new Date();
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
   try {
     const d = await (await fetch("/api/snapshots")).json();
     const hit = (d.snapshots || []).filter(x => x.period === period);
-    if (!hit.length) {
+    const latest = hit.length ? hit.find(x => x.date === today) || hit[0] : null;
+    if (!latest) {
       box.className = "snapshot-hint warn";
-      box.textContent = `还没有${pname}行情快照。请先在对话里拉取当日行情落盘（python make_snapshot.py），或把「数据源」切到 Mock 演示。`;
+      box.textContent = `还没有任何${pname}行情快照。先在对话里说一句「拉今日行情」，落盘后再点生成。`;
       return;
     }
-    const latest = hit[0];
-    box.textContent = `将使用最新${pname}快照：${latest.date}（落盘于 ${latest.mtime}）。日期留空时自动取最新一份。`;
+    if (latest.date !== today) {
+      box.className = "snapshot-hint warn";
+      box.textContent = `最新${pname}快照是 ${latest.date}（非今天）。日期留空默认取今天，会报错——先在对话里说一句「拉今日行情」，或在日期栏手动填 ${latest.date}。`;
+      return;
+    }
+    box.textContent = `今日${pname}快照已就绪（${latest.date}，落盘于 ${latest.mtime}）。`;
   } catch { box.hidden = true; }
 }
 

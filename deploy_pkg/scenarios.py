@@ -50,7 +50,7 @@ SCENARIOS = {
         "runner": "local",
         "wf_id_env": "",
         "hero": "复盘今日全A走势、风格与行业，<br>对照持仓生成一篇能发的实盘盘点。",
-        "desc": "本地取数（Mock/真实数据源）→ 走势判断 → 风格与行业归因 → 持仓对比 → 生成各平台初稿。",
+        "desc": "读取当日行情快照 → 走势判断 → 风格与行业归因 → 持仓对比 → 生成各平台初稿。",
         "run_label": "＋ 生成实盘盘点",
         "params_schema": [
             {"key": "date", "label": "日期", "type": "text",
@@ -59,8 +59,8 @@ SCENARIOS = {
              "options": ["close", "noon"], "default": "close", "required": True},
             {"key": "holdings", "label": "我的持仓", "type": "textarea",
              "placeholder": "如：科创50ETF 40%、红利ETF 20%、半导体个股 40%", "required": False},
-            {"key": "provider", "label": "数据源", "type": "select",
-             "options": ["mock"], "default": "mock", "required": True},
+            # 「数据源」不入表单：发文永远用真实快照；mock 是测试通道，
+            # 回归用例经 API 显式传 provider=mock 即可，不给用户在界面上选假数据的机会。
         ],
     },
 }
@@ -103,6 +103,14 @@ def public_scenarios() -> list[dict]:
     ]
 
 
+def _option_values(field: dict) -> list[str]:
+    """选项可能是纯字符串，也可能是 {value,label}（给前端显示中文标签）。"""
+    out = []
+    for opt in field.get("options", []):
+        out.append(opt["value"] if isinstance(opt, dict) else str(opt))
+    return out
+
+
 def validate_params(key: str, parameters: dict) -> str | None:
     """校验必填与枚举值，返回错误文案或 None。"""
     cfg = get_scenario(key)
@@ -116,8 +124,8 @@ def validate_params(key: str, parameters: dict) -> str | None:
             if field.get("required"):
                 missing.append(field["label"])
             continue
-        if field.get("type") == "select" and text not in field.get("options", []):
-            bad.append(f"{field['label']}需为 {'/'.join(field['options'])} 之一")
+        if field.get("type") == "select" and text not in _option_values(field):
+            bad.append(f"{field['label']}需为 {'/'.join(_option_values(field))} 之一")
     if missing:
         return "请填写：" + "、".join(missing)
     if bad:
